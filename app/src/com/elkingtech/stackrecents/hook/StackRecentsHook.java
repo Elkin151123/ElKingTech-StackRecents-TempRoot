@@ -12,20 +12,24 @@ import de.robv.android.xposed.XposedBridge;
 import de.robv.android.xposed.XposedHelpers;
 import de.robv.android.xposed.callbacks.XC_LoadPackage;
 import java.util.IdentityHashMap;
+import java.util.Set;
 
 public class StackRecentsHook implements IXposedHookLoadPackage {
     private static final String TAG = "ElKingStackRecents";
     private static final long RELOAD_INTERVAL_MS = 2000L;
+    private static final long LOG_INTERVAL_MS = 5000L;
 
     private XSharedPreferences prefs;
     private long lastReloadAt = 0L;
+    private long lastLogAt = 0L;
     private boolean applying = false;
     private boolean wasStacked = false;
 
     private boolean enabled = true;
     private boolean symmetric = false;
     private boolean fadeBack = true;
-    private int overlapPct = 42;
+    private boolean smartTransition = true;
+    private int overlapPct = 48;
     private int scaleStepPct = 8;
     private int minScalePct = 74;
     private int fadeStepPct = 14;
@@ -56,7 +60,7 @@ public class StackRecentsHook implements IXposedHookLoadPackage {
             prefs = null;
         }
         reloadPrefs(true);
-        Log.i(TAG, "Loaded RecentsView hook v1.0.2 in " + pkg);
+        Log.i(TAG, "Loaded RecentsView hook v1.0.3 in " + pkg);
 
         XC_MethodHook afterCurveHook = new XC_MethodHook() {
             @Override
@@ -102,12 +106,22 @@ public class StackRecentsHook implements IXposedHookLoadPackage {
             }
         };
 
-        try {
-            XposedBridge.hookAllMethods(recentsCls, "dispatchDraw", beforeDrawHook);
-        } catch (Throwable ignored) {}
-        try {
-            XposedBridge.hookAllMethods(ViewGroup.class, "dispatchDraw", beforeDrawHook);
-        } catch (Throwable ignored) {}
+        boolean hookedDispatchDraw = false;
+        Class<?> walk = recentsCls;
+        while (walk != null && walk != ViewGroup.class && walk != View.class && walk != Object.class) {
+            try {
+                Set<?> hooked = XposedBridge.hookAllMethods(walk, "dispatchDraw", beforeDrawHook);
+                if (hooked != null && !hooked.isEmpty()) {
+                    hookedDispatchDraw = true;
+                }
+            } catch (Throwable ignored) {}
+            walk = walk.getSuperclass();
+        }
+        if (!hookedDispatchDraw) {
+            try {
+                XposedBridge.hookAllMethods(ViewGroup.class, "dispatchDraw", beforeDrawHook);
+            } catch (Throwable ignored) {}
+        }
     }
 
     private boolean isTaskView(View child) {
@@ -135,7 +149,8 @@ public class StackRecentsHook implements IXposedHookLoadPackage {
             enabled = prefs.getBoolean(StackPrefs.KEY_ENABLED, true);
             symmetric = prefs.getBoolean(StackPrefs.KEY_SYMMETRIC, false);
             fadeBack = prefs.getBoolean(StackPrefs.KEY_FADE_BACK, true);
-            overlapPct = clampInt(prefs.getInt(StackPrefs.KEY_OVERLAP_PCT, 42), 15, 68);
+            smartTransition = prefs.getBoolean(StackPrefs.KEY_SMART_TRANSITION, true);
+            overlapPct = clampInt(prefs.getInt(StackPrefs.KEY_OVERLAP_PCT, 48), 15, 72);
             scaleStepPct = clampInt(prefs.getInt(StackPrefs.KEY_SCALE_STEP_PCT, 8), 2, 18);
             minScalePct = clampInt(prefs.getInt(StackPrefs.KEY_MIN_SCALE_PCT, 74), 55, 92);
             fadeStepPct = clampInt(prefs.getInt(StackPrefs.KEY_FADE_STEP_PCT, 14), 0, 30);
@@ -145,18 +160,43 @@ public class StackRecentsHook implements IXposedHookLoadPackage {
     private void applyStackCurve(ViewGroup recents) {
         reloadPrefs(false);
 
-        // Pure geometric transition detection:
-        // In Overview recents.getScaleX() stays ~1.0f; during fullscreen app launch/close zoom
-        // Quickstep scales RecentsView smoothly away from 1.0f.
-        float recentsZoom = Math.abs(recents.getScaleX() - 1.0f);
+        int parentW = recents.getWidth();
+        if (parentW <= 0) return;
+
+        int count = recents.getChildCount();
+        int firstCardW = 0;
+        int taskCount = 0;
+        for (int i = 0; i < count; i++) {
+            View child = recents.getChildAt(i);
+            if (child != null && child.getVisibility() == View.VISIBLE && isTaskView(child)) {
+                taskCount++;
+                if (firstCardW == 0 && child.getWidth() > 0) {
+                    firstCardW = child.getWidth();
+                }
+            }
+        }
+
+        int screenW = recents.getResources().getDisplayMetrics().widthPixels;
+        float recentsScaleX = recents.getScaleX();
+        float renderedCardW = firstCardW * Math.abs(recentsScaleX);
+        float fillRatio = (screenW > 0 && firstCardW > 0) ? (renderedCardW / (float) screenW) : 0.70f;
+
         float weight;
-        if (recentsZoom <= 0.03f) {
+        if (!smartTransition || fillRatio <= 0.93f) {
             weight = 1.0f;
-        } else if (recentsZoom >= 0.22f) {
+        } else if (fillRatio >= 0.995f) {
             weight = 0.0f;
         } else {
-            float t = 1.0f - ((recentsZoom - 0.03f) / 0.19f);
+            float t = 1.0f - ((fillRatio - 0.93f) / 0.065f);
             weight = t * t * (3.0f - 2.0f * t);
+        }
+
+        long now = SystemClock.uptimeMillis();
+        if ((now - lastLogAt) >= LOG_INTERVAL_MS) {
+            lastLogAt = now;
+            Log.i(TAG, "apply: scaleX=" + recentsScaleX + " parentW=" + parentW
+                    + " cardW=" + firstCardW + " fill=" + fillRatio
+                    + " w=" + weight + " tasks=" + taskCount);
         }
 
         if (!enabled || weight <= 0.001f) {
@@ -164,7 +204,6 @@ public class StackRecentsHook implements IXposedHookLoadPackage {
                 wasStacked = false;
                 applying = true;
                 try {
-                    int count = recents.getChildCount();
                     for (int i = 0; i < count; i++) {
                         View child = recents.getChildAt(i);
                         if (child != null && isTaskView(child)) {
@@ -177,9 +216,6 @@ public class StackRecentsHook implements IXposedHookLoadPackage {
             }
             return;
         }
-
-        int parentW = recents.getWidth();
-        if (parentW <= 0) return;
 
         wasStacked = true;
         applying = true;
@@ -198,7 +234,6 @@ public class StackRecentsHook implements IXposedHookLoadPackage {
             float minSc = minScalePct / 100f;
             float fade = fadeBack ? (fadeStepPct / 100f) : 0f;
 
-            int count = recents.getChildCount();
             for (int i = 0; i < count; i++) {
                 View child = recents.getChildAt(i);
                 if (child == null || child.getVisibility() != View.VISIBLE) continue;
@@ -211,9 +246,8 @@ public class StackRecentsHook implements IXposedHookLoadPackage {
                 child.setPivotX(cardW * 0.5f);
                 child.setPivotY(cardH * 0.5f);
 
-                float stepW = Math.max((float) cardW, parentW * 0.65f);
                 float center = (child.getLeft() + child.getRight()) * 0.5f;
-                float norm = clampFloat((center - scrollX - parentW * 0.5f) / stepW, -4.5f, 4.5f);
+                float norm = clampFloat((center - scrollX - parentW * 0.5f) / (float) parentW, -4.5f, 4.5f);
 
                 float ty = Math.abs(child.getTranslationY());
                 float swipeFade = (ty > 12f * density)
@@ -229,25 +263,25 @@ public class StackRecentsHook implements IXposedHookLoadPackage {
                 if (!symmetric) {
                     if (norm <= 0f) {
                         float d = -norm;
-                        float smoothD = (float) (d / (1.0 + 0.14 * d));
+                        float smoothD = (float) (d / (1.0 + 0.10 * d));
                         targetScale = Math.max(minSc, (float) Math.pow(1.0 - step, d));
-                        targetTx = smoothD * stepW * ov;
+                        targetTx = smoothD * parentW * ov;
                         targetAlpha = fadeBack ? Math.max(0.28f, (float) Math.pow(1.0 - fade, d)) : 1.0f;
-                        targetZ = Math.max(0f, (10f - d * 2.2f) * density);
+                        targetZ = Math.max(0f, (12f - d * 2.5f) * density);
                     } else {
                         float d = norm;
                         targetScale = Math.min(1.03f, 1.0f + Math.min(d, 1.0f) * 0.015f);
-                        targetTx = -d * stepW * (ov * 0.18f);
+                        targetTx = -d * parentW * (ov * 0.20f);
                         targetAlpha = 1.0f;
-                        targetZ = Math.min(16f * density, (10f + d * 2.2f) * density);
+                        targetZ = Math.min(18f * density, (12f + d * 2.5f) * density);
                     }
                 } else {
                     float d = Math.abs(norm);
-                    float smoothD = (float) (d / (1.0 + 0.14 * d));
+                    float smoothD = (float) (d / (1.0 + 0.10 * d));
                     targetScale = Math.max(minSc, (float) Math.pow(1.0 - step, d));
-                    targetTx = (norm >= 0f ? -1f : 1f) * smoothD * stepW * ov;
+                    targetTx = (norm >= 0f ? -1f : 1f) * smoothD * parentW * ov;
                     targetAlpha = fadeBack ? Math.max(0.30f, (float) Math.pow(1.0 - fade, d)) : 1.0f;
-                    targetZ = Math.max(0f, (10f - d * 2.2f) * density);
+                    targetZ = Math.max(0f, (12f - d * 2.5f) * density);
                 }
 
                 child.setTranslationX(targetTx * effW);

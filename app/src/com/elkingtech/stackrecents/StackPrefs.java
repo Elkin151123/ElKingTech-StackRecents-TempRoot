@@ -15,6 +15,7 @@ public final class StackPrefs {
     public static final String KEY_SCALE_STEP_PCT = "scale_step_pct";
     public static final String KEY_MIN_SCALE_PCT = "min_scale_pct";
     public static final String KEY_FADE_STEP_PCT = "fade_step_pct";
+    public static final String KEY_SMART_TRANSITION = "smart_transition";
     public static final String KEY_LANG_ES = "lang_es";
 
     private StackPrefs() {}
