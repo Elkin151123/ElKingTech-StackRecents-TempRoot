@@ -11,8 +11,7 @@ import de.robv.android.xposed.XSharedPreferences;
 import de.robv.android.xposed.XposedBridge;
 import de.robv.android.xposed.XposedHelpers;
 import de.robv.android.xposed.callbacks.XC_LoadPackage;
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
+import java.util.IdentityHashMap;
 
 public class StackRecentsHook implements IXposedHookLoadPackage {
     private static final String TAG = "ElKingStackRecents";
@@ -33,14 +32,7 @@ public class StackRecentsHook implements IXposedHookLoadPackage {
 
     private Class<?> recentsCls;
     private Class<?> taskViewCls;
-
-    private boolean reflectionInitDone = false;
-    private Method getFullscreenProgressMethod;
-    private Field fullscreenProgressField;
-    private Field taskModalnessField;
-    private Field overviewEnabledField;
-    private Field animatedFloatValueField;
-    private Class<?> cachedWrapperCls;
+    private final IdentityHashMap<Class<?>, Boolean> taskViewClassCache = new IdentityHashMap<>();
 
     @Override
     public void handleLoadPackage(XC_LoadPackage.LoadPackageParam lpparam) throws Throwable {
@@ -64,7 +56,7 @@ public class StackRecentsHook implements IXposedHookLoadPackage {
             prefs = null;
         }
         reloadPrefs(true);
-        Log.i(TAG, "Loaded RecentsView hook v1.0.1 in " + pkg);
+        Log.i(TAG, "Loaded RecentsView hook v1.0.2 in " + pkg);
 
         XC_MethodHook afterCurveHook = new XC_MethodHook() {
             @Override
@@ -78,18 +70,16 @@ public class StackRecentsHook implements IXposedHookLoadPackage {
             }
         };
 
-        for (String m : new String[]{"updatePageOffsets", "updateCurveProperties", "computeScroll"}) {
+        for (String m : new String[]{"updateCurveProperties", "updatePageOffsets", "computeScroll", "onLayout"}) {
             try {
                 XposedBridge.hookAllMethods(recentsCls, m, afterCurveHook);
             } catch (Throwable ignored) {}
         }
 
-        // Hook dispatchDraw right before every rendered frame so Launcher3/XOSLauncher
-        // MultiPropertyFactory / scroll animations cannot snap cards back to normal.
         try {
-            XposedBridge.hookAllMethods(ViewGroup.class, "dispatchDraw", new XC_MethodHook() {
+            XposedBridge.hookAllMethods(View.class, "onScrollChanged", new XC_MethodHook() {
                 @Override
-                protected void beforeHookedMethod(MethodHookParam param) {
+                protected void afterHookedMethod(MethodHookParam param) {
                     try {
                         if (applying) return;
                         if (recentsCls.isInstance(param.thisObject) && param.thisObject instanceof ViewGroup) {
@@ -99,116 +89,38 @@ public class StackRecentsHook implements IXposedHookLoadPackage {
                 }
             });
         } catch (Throwable ignored) {}
-    }
 
-    private void initReflectionOnce(Class<?> targetCls) {
-        if (reflectionInitDone) return;
-        reflectionInitDone = true;
-
-        Class<?> cur = targetCls;
-        while (cur != null && cur != ViewGroup.class && cur != Object.class) {
-            if (getFullscreenProgressMethod == null) {
+        XC_MethodHook beforeDrawHook = new XC_MethodHook() {
+            @Override
+            protected void beforeHookedMethod(MethodHookParam param) {
                 try {
-                    Method m = cur.getDeclaredMethod("getFullscreenProgress");
-                    m.setAccessible(true);
-                    getFullscreenProgressMethod = m;
+                    if (applying) return;
+                    if (recentsCls.isInstance(param.thisObject) && param.thisObject instanceof ViewGroup) {
+                        applyStackCurve((ViewGroup) param.thisObject);
+                    }
                 } catch (Throwable ignored) {}
             }
-            if (fullscreenProgressField == null) {
-                try {
-                    Field f = cur.getDeclaredField("mFullscreenProgress");
-                    f.setAccessible(true);
-                    fullscreenProgressField = f;
-                } catch (Throwable ignored) {}
-            }
-            if (taskModalnessField == null) {
-                try {
-                    Field f = cur.getDeclaredField("mTaskModalness");
-                    f.setAccessible(true);
-                    taskModalnessField = f;
-                } catch (Throwable ignored) {}
-            }
-            if (overviewEnabledField == null) {
-                for (String name : new String[]{"mOverviewStateEnabled", "mInOverviewState"}) {
-                    try {
-                        Field f = cur.getDeclaredField(name);
-                        f.setAccessible(true);
-                        overviewEnabledField = f;
-                        break;
-                    } catch (Throwable ignored) {}
-                }
-            }
-            cur = cur.getSuperclass();
-        }
-    }
+        };
 
-    private float readFloatOrAnimated(Object host, Field field, float fallback) {
-        if (host == null || field == null) return fallback;
         try {
-            Object val = field.get(host);
-            if (val instanceof Number) {
-                return ((Number) val).floatValue();
-            }
-            if (val != null) {
-                Class<?> vc = val.getClass();
-                if (cachedWrapperCls != vc || animatedFloatValueField == null) {
-                    cachedWrapperCls = vc;
-                    animatedFloatValueField = null;
-                    Class<?> walk = vc;
-                    while (walk != null && walk != Object.class) {
-                        for (String fname : new String[]{"value", "mValue"}) {
-                            try {
-                                Field vf = walk.getDeclaredField(fname);
-                                vf.setAccessible(true);
-                                animatedFloatValueField = vf;
-                                break;
-                            } catch (Throwable ignored) {}
-                        }
-                        if (animatedFloatValueField != null) break;
-                        walk = walk.getSuperclass();
-                    }
-                }
-                if (animatedFloatValueField != null) {
-                    Object inner = animatedFloatValueField.get(val);
-                    if (inner instanceof Number) {
-                        return ((Number) inner).floatValue();
-                    }
-                }
-            }
+            XposedBridge.hookAllMethods(recentsCls, "dispatchDraw", beforeDrawHook);
         } catch (Throwable ignored) {}
-        return fallback;
-    }
-
-    private float readFullscreenProgress(Object recents) {
-        if (overviewEnabledField != null) {
-            try {
-                Object inOv = overviewEnabledField.get(recents);
-                if (inOv instanceof Boolean && !((Boolean) inOv)) {
-                    return 1.0f;
-                }
-            } catch (Throwable ignored) {}
-        }
-        if (getFullscreenProgressMethod != null) {
-            try {
-                Object res = getFullscreenProgressMethod.invoke(recents);
-                if (res instanceof Number) {
-                    return ((Number) res).floatValue();
-                }
-            } catch (Throwable ignored) {}
-        }
-        return readFloatOrAnimated(recents, fullscreenProgressField, 0f);
-    }
-
-    private float readTaskModalness(Object recents) {
-        return readFloatOrAnimated(recents, taskModalnessField, 0f);
+        try {
+            XposedBridge.hookAllMethods(ViewGroup.class, "dispatchDraw", beforeDrawHook);
+        } catch (Throwable ignored) {}
     }
 
     private boolean isTaskView(View child) {
         if (child == null) return false;
-        if (taskViewCls != null) {
-            return taskViewCls.isInstance(child);
+        Class<?> cls = child.getClass();
+        Boolean cached = taskViewClassCache.get(cls);
+        if (cached != null) {
+            return cached;
         }
-        return child.getClass().getSimpleName().contains("TaskView");
+        boolean match = (taskViewCls != null && taskViewCls.isInstance(child))
+                || cls.getSimpleName().contains("TaskView");
+        taskViewClassCache.put(cls, match);
+        return match;
     }
 
     private void reloadPrefs(boolean force) {
@@ -232,17 +144,18 @@ public class StackRecentsHook implements IXposedHookLoadPackage {
 
     private void applyStackCurve(ViewGroup recents) {
         reloadPrefs(false);
-        initReflectionOnce(recents.getClass());
 
-        float fs = clamp01(readFullscreenProgress(recents));
-        float modal = clamp01(readTaskModalness(recents));
-        float transition = Math.max(fs, modal);
-
+        // Pure geometric transition detection:
+        // In Overview recents.getScaleX() stays ~1.0f; during fullscreen app launch/close zoom
+        // Quickstep scales RecentsView smoothly away from 1.0f.
+        float recentsZoom = Math.abs(recents.getScaleX() - 1.0f);
         float weight;
-        if (transition >= 0.35f) {
-            weight = 0f;
+        if (recentsZoom <= 0.03f) {
+            weight = 1.0f;
+        } else if (recentsZoom >= 0.22f) {
+            weight = 0.0f;
         } else {
-            float t = 1.0f - (transition / 0.35f);
+            float t = 1.0f - ((recentsZoom - 0.03f) / 0.19f);
             weight = t * t * (3.0f - 2.0f * t);
         }
 

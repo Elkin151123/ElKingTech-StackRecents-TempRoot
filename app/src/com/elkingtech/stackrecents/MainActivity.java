@@ -147,7 +147,7 @@ public class MainActivity extends Activity {
         topRow.addView(langBtn);
 
         TextView title = new TextView(this);
-        title.setText("ElKing StackRecents  v1.0.1");
+        title.setText("ElKing StackRecents  v1.0.2");
         title.setTextColor(Color.WHITE);
         title.setTextSize(22f);
         title.setTypeface(Typeface.DEFAULT_BOLD);
@@ -312,6 +312,40 @@ public class MainActivity extends Activity {
                 t("Escala mínima trasera", "Minimum back scale"), "%");
         addIntSlider(slidersCard, StackPrefs.KEY_FADE_STEP_PCT, 14, 0, 30,
                 t("Atenuación por nivel", "Fade step per depth"), "%");
+
+        // 5.5 Reset to Defaults Button
+        TextView resetBtn = new TextView(this);
+        resetBtn.setText(t("RESTABLECER PREDETERMINADOS", "RESET TO DEFAULTS"));
+        resetBtn.setTextColor(0xFFFF8A80);
+        resetBtn.setTextSize(13f);
+        resetBtn.setTypeface(Typeface.DEFAULT_BOLD);
+        resetBtn.setGravity(Gravity.CENTER);
+        resetBtn.setPadding(dp(14), dp(12), dp(14), dp(12));
+        resetBtn.setBackground(pillBtnBg(0x28FF5252, 0x88FF5252));
+        LinearLayout.LayoutParams rbLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        rbLp.topMargin = dp(14);
+        resetBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                prefs.edit()
+                        .putBoolean(StackPrefs.KEY_ENABLED, true)
+                        .putBoolean(StackPrefs.KEY_SYMMETRIC, false)
+                        .putBoolean(StackPrefs.KEY_FADE_BACK, true)
+                        .putInt(StackPrefs.KEY_OVERLAP_PCT, 42)
+                        .putInt(StackPrefs.KEY_SCALE_STEP_PCT, 8)
+                        .putInt(StackPrefs.KEY_MIN_SCALE_PCT, 74)
+                        .putInt(StackPrefs.KEY_FADE_STEP_PCT, 14)
+                        .putBoolean(StackPrefs.KEY_LANG_ES, isEs)
+                        .apply();
+                syncPreview();
+                Toast.makeText(MainActivity.this,
+                        t("Valores predeterminados restablecidos", "Defaults restored"),
+                        Toast.LENGTH_SHORT).show();
+                recreate();
+            }
+        });
+        root.addView(resetBtn, rbLp);
 
         // 6. Footer Tip + Telegram
         TextView tip = new TextView(this);
