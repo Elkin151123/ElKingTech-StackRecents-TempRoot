@@ -1,13 +1,19 @@
 package com.elkingtech.stackrecents;
 
 import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.CompoundButton;
@@ -16,19 +22,24 @@ import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.Switch;
 import android.widget.TextView;
+import android.widget.Toast;
 import java.util.Locale;
 
 public class MainActivity extends Activity {
     private boolean isEs = true;
     private SharedPreferences prefs;
     private TextView xposedStatusTv;
+    private TextView detectedLauncherTv;
     private StackPreviewView previewView;
+    private String detectedLauncherPkg = "com.transsion.XOSLauncher";
+    private String detectedLauncherLabel = "XOS Launcher";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         prefs = StackPrefs.getPrefs(this);
         isEs = StackPrefs.isSpanish(this);
+        detectHomeLauncher();
         buildUi();
         refreshStatus();
         syncPreview();
@@ -37,7 +48,33 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        detectHomeLauncher();
         refreshStatus();
+    }
+
+    private void detectHomeLauncher() {
+        try {
+            PackageManager pm = getPackageManager();
+            Intent homeIntent = new Intent(Intent.ACTION_MAIN);
+            homeIntent.addCategory(Intent.CATEGORY_HOME);
+            ResolveInfo ri = pm.resolveActivity(homeIntent, PackageManager.MATCH_DEFAULT_ONLY);
+            if (ri != null && ri.activityInfo != null && ri.activityInfo.packageName != null
+                    && !"android".equals(ri.activityInfo.packageName)) {
+                detectedLauncherPkg = ri.activityInfo.packageName;
+                CharSequence lbl = ri.loadLabel(pm);
+                detectedLauncherLabel = (lbl != null && lbl.length() > 0) ? lbl.toString() : detectedLauncherPkg;
+                return;
+            }
+            for (ResolveInfo cand : pm.queryIntentActivities(homeIntent, 0)) {
+                if (cand != null && cand.activityInfo != null && cand.activityInfo.packageName != null
+                        && !"android".equals(cand.activityInfo.packageName)) {
+                    detectedLauncherPkg = cand.activityInfo.packageName;
+                    CharSequence lbl = cand.loadLabel(pm);
+                    detectedLauncherLabel = (lbl != null && lbl.length() > 0) ? lbl.toString() : detectedLauncherPkg;
+                    return;
+                }
+            }
+        } catch (Throwable ignored) {}
     }
 
     private String t(String es, String en) {
@@ -110,7 +147,7 @@ public class MainActivity extends Activity {
         topRow.addView(langBtn);
 
         TextView title = new TextView(this);
-        title.setText("ElKing StackRecents  v1.0.0");
+        title.setText("ElKing StackRecents  v1.0.1");
         title.setTextColor(Color.WHITE);
         title.setTextSize(22f);
         title.setTypeface(Typeface.DEFAULT_BOLD);
@@ -139,13 +176,74 @@ public class MainActivity extends Activity {
         xposedStatusTv.setTypeface(Typeface.DEFAULT_BOLD);
         statusCard.addView(xposedStatusTv);
 
+        detectedLauncherTv = new TextView(this);
+        detectedLauncherTv.setTextColor(0xFF00E5FF);
+        detectedLauncherTv.setTextSize(12.5f);
+        detectedLauncherTv.setTypeface(Typeface.DEFAULT_BOLD);
+        detectedLauncherTv.setPadding(0, dp(6), 0, 0);
+        statusCard.addView(detectedLauncherTv);
+
         TextView scopeHint = new TextView(this);
-        scopeHint.setText(t("Scope seguro: solo tu Launcher (XOSLauncher / HiLauncher / Launcher3). Cero riesgo de bootloop.",
-                "Safe scope: your Launcher only (XOSLauncher / HiLauncher / Launcher3). Zero bootloop risk."));
+        scopeHint.setText(t(
+                "En Vector/LSPosed activa \"Mostrar apps del sistema\" (menú ⋮) si tu Launcher no aparece en el Scope.",
+                "In Vector/LSPosed, enable \"Show system apps\" (⋮ menu) if your Launcher is hidden in Scope."));
         scopeHint.setTextColor(0xFFB8C7DB);
-        scopeHint.setTextSize(12f);
+        scopeHint.setTextSize(11.5f);
         scopeHint.setPadding(0, dp(4), 0, 0);
         statusCard.addView(scopeHint);
+
+        LinearLayout actionRow = new LinearLayout(this);
+        actionRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams arLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        arLp.topMargin = dp(10);
+        statusCard.addView(actionRow, arLp);
+
+        TextView copyBtn = new TextView(this);
+        copyBtn.setText(t("Copiar paquete", "Copy package"));
+        copyBtn.setTextColor(0xFFD4AF37);
+        copyBtn.setTextSize(12f);
+        copyBtn.setTypeface(Typeface.DEFAULT_BOLD);
+        copyBtn.setGravity(Gravity.CENTER);
+        copyBtn.setPadding(dp(8), dp(9), dp(8), dp(9));
+        copyBtn.setBackground(pillBtnBg(0x22D4AF37, 0x66D4AF37));
+        LinearLayout.LayoutParams cbLp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        cbLp.rightMargin = dp(8);
+        copyBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                try {
+                    ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                    if (cm != null) {
+                        cm.setPrimaryClip(ClipData.newPlainText("Launcher", detectedLauncherPkg));
+                        Toast.makeText(MainActivity.this,
+                                t("Copiado: ", "Copied: ") + detectedLauncherPkg, Toast.LENGTH_SHORT).show();
+                    }
+                } catch (Throwable ignored) {}
+            }
+        });
+        actionRow.addView(copyBtn, cbLp);
+
+        TextView infoBtn = new TextView(this);
+        infoBtn.setText(t("Info del Launcher", "Launcher App Info"));
+        infoBtn.setTextColor(0xFF00E5FF);
+        infoBtn.setTextSize(12f);
+        infoBtn.setTypeface(Typeface.DEFAULT_BOLD);
+        infoBtn.setGravity(Gravity.CENTER);
+        infoBtn.setPadding(dp(8), dp(9), dp(8), dp(9));
+        infoBtn.setBackground(pillBtnBg(0x2200E5FF, 0x6600E5FF));
+        LinearLayout.LayoutParams ibLp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        infoBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                try {
+                    Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                    i.setData(Uri.parse("package:" + detectedLauncherPkg));
+                    startActivity(i);
+                } catch (Throwable ignored) {}
+            }
+        });
+        actionRow.addView(infoBtn, ibLp);
 
         // 3. Live Preview + Presets Card
         LinearLayout previewCard = new LinearLayout(this);
@@ -187,7 +285,7 @@ public class MainActivity extends Activity {
         addSectionTitle(togglesCard, t("COMPORTAMIENTO DE LA PILA", "STACK BEHAVIOR"));
         addToggle(togglesCard, StackPrefs.KEY_ENABLED, true,
                 t("Activar ElKing StackRecents", "Enable ElKing StackRecents"),
-                t("Aplica el diseño apilado en Recientes", "Applies stacked deck layout in Recents"));
+                t("Aplica el diseño apilado fluido en Recientes", "Applies smooth stacked deck layout in Recents"));
         addToggle(togglesCard, StackPrefs.KEY_SYMMETRIC, false,
                 t("Modo simétrico centrado", "Symmetric center deck"),
                 t("Apagado = apilado clásico estilo iOS hacia la izquierda", "Off = classic iOS left-stacked deck"));
@@ -217,8 +315,8 @@ public class MainActivity extends Activity {
 
         // 6. Footer Tip + Telegram
         TextView tip = new TextView(this);
-        tip.setText(t("Sin permiso 'su' requerido. Tras activar en LSPosed/Vector, fuerza el cierre de tu Launcher y abre Recientes.",
-                "No 'su' permission needed. After enabling in LSPosed/Vector, force-stop your Launcher and open Recents."));
+        tip.setText(t("Sin permiso 'su' requerido. Tras activar tu Launcher en LSPosed/Vector, usa \"Info del Launcher\" → Forzar detención.",
+                "No 'su' permission needed. After enabling your Launcher in LSPosed/Vector, tap \"Launcher App Info\" → Force stop."));
         tip.setTextColor(0xFF9FB4CC);
         tip.setTextSize(12f);
         tip.setGravity(Gravity.CENTER);
@@ -375,6 +473,10 @@ public class MainActivity extends Activity {
             xposedStatusTv.setText(t("● Activa ElKing StackRecents en LSPosed / Vector",
                     "● Enable ElKing StackRecents inside LSPosed / Vector"));
             xposedStatusTv.setTextColor(0xFFFFD54F);
+        }
+        if (detectedLauncherTv != null) {
+            detectedLauncherTv.setText(t("Launcher detectado: ", "Detected Launcher: ")
+                    + detectedLauncherLabel + " (" + detectedLauncherPkg + ")");
         }
     }
 }

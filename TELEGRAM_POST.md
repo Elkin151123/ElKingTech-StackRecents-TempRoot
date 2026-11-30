@@ -5,18 +5,18 @@
 ## Publicación 1 — Descripción + Link al Repo (Adjuntar capturas aquí)
 
 ```text
-👑 [ElKing Tech] ElKing StackRecents v1.0.0 (iOS Stacked Recents) 👑
+👑 [ElKing Tech] ElKing StackRecents v1.0.1 (iOS Stacked Recents) 👑
 Rey absoluto del sistema de tu equipo.
 🛡️ Nivel de Riesgo / Risk Level: 🟢 Cero Bootloop (LSPosed • Solo Launcher)
 
 [🇪🇸 ESPAÑOL]
-✨ ¡Convierte tus aplicaciones recientes en tarjetas apiladas estilo iOS sin tocar SystemUI ni arriesgar tu teléfono!
+✨ ¡Convierte tus aplicaciones recientes en tarjetas apiladas estilo iOS con transiciones ultra fluidas y cero distorsión!
 
-🔹 ¿Qué incluye?
-• Apilado clásico estilo iOS hacia la izquierda (o modo simétrico centrado).
-• Compatible con Infinix (XOSLauncher), Tecno (HiLauncher), Launcher3, Pixel Launcher y derivados Quickstep (Android 12–16).
-• Vista previa interactiva en vivo + 3 presets listos (iOS Clásico, Compacto y Suave).
-• Cero permiso 'su' requerido y 0% riesgo de bootloop: NO toca Sistema Android ni SystemUI.
+🔹 Novedades v1.0.1:
+• Transiciones suaves al abrir/cambiar de app sin deformar tarjetas (smoothstep sobre mFullscreenProgress).
+• Render directo por cuadro (dispatchDraw): el scroll ya no rebota ni regresa a vista normal.
+• Detección automática de tu Launcher dentro de la app + botón directo para Forzar detención.
+• Scope recomendado ampliado (XOSLauncher, HiLauncher, Launcher3, Pixel, One UI, HyperOS, Nothing, Lawnchair).
 
 🔗 Repositorio GitHub y APK:
 https://github.com/Elkin151123/ElKingTech-StackRecents-TempRoot
@@ -24,13 +24,13 @@ https://github.com/Elkin151123/ElKingTech-StackRecents-TempRoot
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 [🇬🇧 ENGLISH]
-✨ Turn your Android recent apps into an iOS-style overlapping card stack without touching SystemUI or risking a bootloop!
+✨ Turn your Android recent apps into a silky-smooth iOS-style card stack with zero transition distortion!
 
-🔹 Features:
-• Classic left-stacked iOS deck (or symmetric center mode).
-• Supports Infinix (XOSLauncher), Tecno (HiLauncher), Launcher3, Pixel Launcher & Quickstep derivatives (Android 12–16).
-• Live interactive preview + 3 instant presets (iOS Classic, Compact, Soft).
-• Zero 'su' permission required and 0% bootloop risk: does NOT touch Android System or SystemUI.
+🔹 What's New in v1.0.1:
+• Smooth transitions when launching/switching apps (smoothstep blending on mFullscreenProgress).
+• Direct per-frame dispatchDraw hook: cards no longer snap back while scrolling.
+• Auto-detects your active Home Launcher in-app + 1-tap shortcut to Force stop.
+• Expanded recommended Scope (XOSLauncher, HiLauncher, Launcher3, Pixel, One UI, HyperOS, Nothing, Lawnchair).
 
 🔗 GitHub Repository & APK:
 https://github.com/Elkin151123/ElKingTech-StackRecents-TempRoot
@@ -45,23 +45,23 @@ https://github.com/Elkin151123/ElKingTech-StackRecents-TempRoot
 
 ```text
 📘 GUÍA DE INSTALACIÓN / INSTALLATION GUIDE
-👑 ElKing StackRecents v1.0.0 (LSPosed / Vector)
+👑 ElKing StackRecents v1.0.1 (LSPosed / Vector)
 
 [🇪🇸 ESPAÑOL]
 1️⃣ Requisito: Tener activos ReZygisk (o ZygiskNext) + LSPosed / Vector.
-2️⃣ Instala ElKingStackRecents_v1.0.0.apk (desde este canal o Releases en GitHub).
-3️⃣ Abre LSPosed / Vector → Módulos → activa ElKing StackRecents y confirma que esté marcado tu Launcher (ej. XOSLauncher, HiLauncher, Launcher3).
-4️⃣ Ve a Ajustes → Aplicaciones → tu Launcher → Forzar detención (no hace falta reiniciar).
-5️⃣ Abre ElKing StackRecents para probar los presets o ajustar la superposición a tu gusto.
+2️⃣ Instala ElKingStackRecents_v1.0.1.apk (desde este canal o Releases en GitHub).
+3️⃣ Abre LSPosed / Vector → Módulos → activa ElKing StackRecents. En Scope abre ⋮ → Mostrar apps del sistema y marca tu Launcher.
+4️⃣ Abre ElKing StackRecents → toca "Info del Launcher" → Forzar detención.
+5️⃣ Prueba los presets (iOS Clásico, Compacto, Suave) o ajusta la curva a tu gusto.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 [🇬🇧 ENGLISH]
 1️⃣ Prerequisite: Active ReZygisk (or ZygiskNext) + LSPosed / Vector.
-2️⃣ Install ElKingStackRecents_v1.0.0.apk (from this channel or GitHub Releases).
-3️⃣ Open LSPosed / Vector → Modules → enable ElKing StackRecents and make sure your Launcher is checked in Scope.
-4️⃣ Go to Settings → Apps → your Launcher → Force stop (no reboot needed).
-5️⃣ Open ElKing StackRecents to pick a preset or fine-tune card overlap.
+2️⃣ Install ElKingStackRecents_v1.0.1.apk (from this channel or GitHub Releases).
+3️⃣ Open LSPosed / Vector → Modules → enable ElKing StackRecents, toggle ⋮ → Show system apps in Scope, and check your Launcher.
+4️⃣ Open ElKing StackRecents → tap "Launcher App Info" → Force stop.
+5️⃣ Pick a preset (iOS Classic, Compact, Soft) and tune the curve!
 
 📢 @ElKingTechSolutions — #softreboot #logs
 ```
