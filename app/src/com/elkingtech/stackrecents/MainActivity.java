@@ -1,0 +1,380 @@
+package com.elkingtech.stackrecents;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.Bundle;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.CompoundButton;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.SeekBar;
+import android.widget.Switch;
+import android.widget.TextView;
+import java.util.Locale;
+
+public class MainActivity extends Activity {
+    private boolean isEs = true;
+    private SharedPreferences prefs;
+    private TextView xposedStatusTv;
+    private StackPreviewView previewView;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        prefs = StackPrefs.getPrefs(this);
+        isEs = StackPrefs.isSpanish(this);
+        buildUi();
+        refreshStatus();
+        syncPreview();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        refreshStatus();
+    }
+
+    private String t(String es, String en) {
+        return isEs ? es : en;
+    }
+
+    private int dp(int v) {
+        return Math.round(v * getResources().getDisplayMetrics().density);
+    }
+
+    private GradientDrawable cardBg(int strokeColor) {
+        GradientDrawable gd = new GradientDrawable();
+        gd.setColor(0xE0111826);
+        gd.setCornerRadius(dp(18));
+        gd.setStroke(dp(1), strokeColor);
+        return gd;
+    }
+
+    private GradientDrawable pillBtnBg(int fillColor, int strokeColor) {
+        GradientDrawable gd = new GradientDrawable();
+        gd.setColor(fillColor);
+        gd.setCornerRadius(dp(14));
+        gd.setStroke(dp(1), strokeColor);
+        return gd;
+    }
+
+    private void buildUi() {
+        ScrollView scroll = new ScrollView(this);
+        scroll.setBackgroundColor(0xFF070B12);
+
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(16), dp(18), dp(16), dp(28));
+        scroll.addView(root);
+
+        // 1. Header Card
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.VERTICAL);
+        header.setBackground(cardBg(0x6600E5FF));
+        header.setPadding(dp(18), dp(16), dp(18), dp(16));
+        root.addView(header);
+
+        LinearLayout topRow = new LinearLayout(this);
+        topRow.setOrientation(LinearLayout.HORIZONTAL);
+        topRow.setGravity(Gravity.CENTER_VERTICAL);
+        header.addView(topRow);
+
+        TextView brand = new TextView(this);
+        brand.setText("ELKING TECH SOLUTIONS");
+        brand.setTextColor(0xFFD4AF37);
+        brand.setTextSize(12f);
+        brand.setTypeface(Typeface.DEFAULT_BOLD);
+        topRow.addView(brand, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView langBtn = new TextView(this);
+        langBtn.setText(isEs ? "ES / EN" : "EN / ES");
+        langBtn.setTextColor(0xFF00E5FF);
+        langBtn.setTextSize(11f);
+        langBtn.setTypeface(Typeface.DEFAULT_BOLD);
+        langBtn.setPadding(dp(10), dp(4), dp(10), dp(4));
+        langBtn.setBackground(pillBtnBg(0x2200E5FF, 0x6600E5FF));
+        langBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                isEs = !isEs;
+                prefs.edit().putBoolean(StackPrefs.KEY_LANG_ES, isEs).apply();
+                recreate();
+            }
+        });
+        topRow.addView(langBtn);
+
+        TextView title = new TextView(this);
+        title.setText("ElKing StackRecents  v1.0.0");
+        title.setTextColor(Color.WHITE);
+        title.setTextSize(22f);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setPadding(0, dp(6), 0, dp(2));
+        header.addView(title);
+
+        TextView slogan = new TextView(this);
+        slogan.setText(t("Rey absoluto del sistema de tu equipo • Recientes estilo iOS",
+                "Absolute king of your device's system • iOS-style Stacked Recents"));
+        slogan.setTextColor(0xFFA9C0D8);
+        slogan.setTextSize(12.5f);
+        header.addView(slogan);
+
+        // 2. Status Card
+        LinearLayout statusCard = new LinearLayout(this);
+        statusCard.setOrientation(LinearLayout.VERTICAL);
+        statusCard.setBackground(cardBg(0x44FFFFFF));
+        statusCard.setPadding(dp(16), dp(14), dp(16), dp(14));
+        LinearLayout.LayoutParams scLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        scLp.topMargin = dp(12);
+        root.addView(statusCard, scLp);
+
+        xposedStatusTv = new TextView(this);
+        xposedStatusTv.setTextSize(13.5f);
+        xposedStatusTv.setTypeface(Typeface.DEFAULT_BOLD);
+        statusCard.addView(xposedStatusTv);
+
+        TextView scopeHint = new TextView(this);
+        scopeHint.setText(t("Scope seguro: solo tu Launcher (XOSLauncher / HiLauncher / Launcher3). Cero riesgo de bootloop.",
+                "Safe scope: your Launcher only (XOSLauncher / HiLauncher / Launcher3). Zero bootloop risk."));
+        scopeHint.setTextColor(0xFFB8C7DB);
+        scopeHint.setTextSize(12f);
+        scopeHint.setPadding(0, dp(4), 0, 0);
+        statusCard.addView(scopeHint);
+
+        // 3. Live Preview + Presets Card
+        LinearLayout previewCard = new LinearLayout(this);
+        previewCard.setOrientation(LinearLayout.VERTICAL);
+        previewCard.setBackground(cardBg(0x55D4AF37));
+        previewCard.setPadding(dp(14), dp(12), dp(14), dp(14));
+        LinearLayout.LayoutParams pcLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        pcLp.topMargin = dp(12);
+        root.addView(previewCard, pcLp);
+
+        addSectionTitle(previewCard, t("VISTA PREVIA EN VIVO Y PRESETS", "LIVE PREVIEW & PRESETS"));
+        previewView = new StackPreviewView(this);
+        LinearLayout.LayoutParams pvLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(180));
+        previewCard.addView(previewView, pvLp);
+
+        LinearLayout presetRow = new LinearLayout(this);
+        presetRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams prLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        prLp.topMargin = dp(8);
+        previewCard.addView(presetRow, prLp);
+
+        addPresetBtn(presetRow, t("iOS Clásico", "iOS Classic"), 42, 8, 74, 14, false, dp(6));
+        addPresetBtn(presetRow, t("Compacto", "Compact"), 54, 10, 68, 18, false, dp(6));
+        addPresetBtn(presetRow, t("Suave", "Soft"), 28, 5, 82, 8, true, 0);
+
+        // 4. Toggles Card
+        LinearLayout togglesCard = new LinearLayout(this);
+        togglesCard.setOrientation(LinearLayout.VERTICAL);
+        togglesCard.setBackground(cardBg(0x4400E5FF));
+        togglesCard.setPadding(dp(16), dp(12), dp(16), dp(12));
+        LinearLayout.LayoutParams tcLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        tcLp.topMargin = dp(12);
+        root.addView(togglesCard, tcLp);
+
+        addSectionTitle(togglesCard, t("COMPORTAMIENTO DE LA PILA", "STACK BEHAVIOR"));
+        addToggle(togglesCard, StackPrefs.KEY_ENABLED, true,
+                t("Activar ElKing StackRecents", "Enable ElKing StackRecents"),
+                t("Aplica el diseño apilado en Recientes", "Applies stacked deck layout in Recents"));
+        addToggle(togglesCard, StackPrefs.KEY_SYMMETRIC, false,
+                t("Modo simétrico centrado", "Symmetric center deck"),
+                t("Apagado = apilado clásico estilo iOS hacia la izquierda", "Off = classic iOS left-stacked deck"));
+        addToggle(togglesCard, StackPrefs.KEY_FADE_BACK, true,
+                t("Atenuar tarjetas traseras", "Dim background cards"),
+                t("Oscurece progresivamente las apps detrás de la actual", "Progressively fades cards behind active app"));
+
+        // 5. Sliders Card
+        LinearLayout slidersCard = new LinearLayout(this);
+        slidersCard.setOrientation(LinearLayout.VERTICAL);
+        slidersCard.setBackground(cardBg(0x44FFFFFF));
+        slidersCard.setPadding(dp(16), dp(12), dp(16), dp(12));
+        LinearLayout.LayoutParams slLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        slLp.topMargin = dp(12);
+        root.addView(slidersCard, slLp);
+
+        addSectionTitle(slidersCard, t("AJUSTES DE CURVA", "CURVE TUNING"));
+        addIntSlider(slidersCard, StackPrefs.KEY_OVERLAP_PCT, 42, 15, 68,
+                t("Superposición horizontal", "Horizontal overlap"), "%");
+        addIntSlider(slidersCard, StackPrefs.KEY_SCALE_STEP_PCT, 8, 2, 18,
+                t("Reducción por tarjeta", "Scale step per card"), "%");
+        addIntSlider(slidersCard, StackPrefs.KEY_MIN_SCALE_PCT, 74, 55, 92,
+                t("Escala mínima trasera", "Minimum back scale"), "%");
+        addIntSlider(slidersCard, StackPrefs.KEY_FADE_STEP_PCT, 14, 0, 30,
+                t("Atenuación por nivel", "Fade step per depth"), "%");
+
+        // 6. Footer Tip + Telegram
+        TextView tip = new TextView(this);
+        tip.setText(t("Sin permiso 'su' requerido. Tras activar en LSPosed/Vector, fuerza el cierre de tu Launcher y abre Recientes.",
+                "No 'su' permission needed. After enabling in LSPosed/Vector, force-stop your Launcher and open Recents."));
+        tip.setTextColor(0xFF9FB4CC);
+        tip.setTextSize(12f);
+        tip.setGravity(Gravity.CENTER);
+        tip.setPadding(dp(4), dp(14), dp(4), 0);
+        root.addView(tip);
+
+        TextView tgBtn = new TextView(this);
+        tgBtn.setText(t("Canal Oficial Telegram (@ElKingTechSolutions)", "Official Telegram Channel (@ElKingTechSolutions)"));
+        tgBtn.setTextColor(0xFFD4AF37);
+        tgBtn.setTextSize(13f);
+        tgBtn.setTypeface(Typeface.DEFAULT_BOLD);
+        tgBtn.setGravity(Gravity.CENTER);
+        tgBtn.setPadding(dp(12), dp(12), dp(12), dp(12));
+        tgBtn.setBackground(pillBtnBg(0xFF151E2E, 0x88D4AF37));
+        LinearLayout.LayoutParams tgLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        tgLp.topMargin = dp(12);
+        tgBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/ElKingTechSolutions")));
+            }
+        });
+        root.addView(tgBtn, tgLp);
+
+        setContentView(scroll);
+    }
+
+    private void addPresetBtn(LinearLayout row, String label, final int ov, final int step,
+                              final int minSc, final int fadeStep, final boolean sym, int rightMarginPx) {
+        TextView btn = new TextView(this);
+        btn.setText(label);
+        btn.setTextColor(0xFF00E5FF);
+        btn.setTextSize(12f);
+        btn.setTypeface(Typeface.DEFAULT_BOLD);
+        btn.setGravity(Gravity.CENTER);
+        btn.setPadding(dp(8), dp(9), dp(8), dp(9));
+        btn.setBackground(pillBtnBg(0x1E00E5FF, 0x6600E5FF));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        lp.rightMargin = rightMarginPx;
+        btn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                prefs.edit()
+                        .putInt(StackPrefs.KEY_OVERLAP_PCT, ov)
+                        .putInt(StackPrefs.KEY_SCALE_STEP_PCT, step)
+                        .putInt(StackPrefs.KEY_MIN_SCALE_PCT, minSc)
+                        .putInt(StackPrefs.KEY_FADE_STEP_PCT, fadeStep)
+                        .putBoolean(StackPrefs.KEY_SYMMETRIC, sym)
+                        .apply();
+                recreate();
+            }
+        });
+        row.addView(btn, lp);
+    }
+
+    private void addSectionTitle(LinearLayout parent, String text) {
+        TextView tv = new TextView(this);
+        tv.setText(text);
+        tv.setTextColor(0xFF00E5FF);
+        tv.setTextSize(11.5f);
+        tv.setTypeface(Typeface.DEFAULT_BOLD);
+        tv.setPadding(0, dp(2), 0, dp(8));
+        parent.addView(tv);
+    }
+
+    private void addToggle(LinearLayout parent, final String key, boolean defVal, String title, String sub) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(0, dp(8), 0, dp(8));
+
+        LinearLayout textCol = new LinearLayout(this);
+        textCol.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams colLp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        colLp.rightMargin = dp(10);
+
+        TextView tvT = new TextView(this);
+        tvT.setText(title);
+        tvT.setTextColor(Color.WHITE);
+        tvT.setTextSize(14f);
+        tvT.setTypeface(Typeface.DEFAULT_BOLD);
+        textCol.addView(tvT);
+
+        TextView tvS = new TextView(this);
+        tvS.setText(sub);
+        tvS.setTextColor(0xFF8FA5BE);
+        tvS.setTextSize(11.5f);
+        textCol.addView(tvS);
+
+        row.addView(textCol, colLp);
+
+        Switch sw = new Switch(this);
+        sw.setChecked(prefs.getBoolean(key, defVal));
+        sw.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+                prefs.edit().putBoolean(key, isChecked).apply();
+                syncPreview();
+            }
+        });
+        row.addView(sw);
+        parent.addView(row);
+    }
+
+    private void addIntSlider(LinearLayout parent, final String key, int defVal,
+                              final int minVal, final int maxVal, final String title, final String unit) {
+        int cur = prefs.getInt(key, defVal);
+        final TextView label = new TextView(this);
+        label.setText(String.format(Locale.US, "%s: %d%s", title, cur, unit));
+        label.setTextColor(Color.WHITE);
+        label.setTextSize(13f);
+        label.setPadding(0, dp(8), 0, dp(2));
+        parent.addView(label);
+
+        SeekBar sb = new SeekBar(this);
+        sb.setMax(maxVal - minVal);
+        sb.setProgress(Math.max(0, Math.min(maxVal - minVal, cur - minVal)));
+        sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                int val = minVal + progress;
+                label.setText(String.format(Locale.US, "%s: %d%s", title, val, unit));
+                if (fromUser) {
+                    prefs.edit().putInt(key, val).apply();
+                    syncPreview();
+                }
+            }
+            @Override public void onStartTrackingTouch(SeekBar seekBar) {}
+            @Override public void onStopTrackingTouch(SeekBar seekBar) {}
+        });
+        parent.addView(sb);
+    }
+
+    private void syncPreview() {
+        if (previewView == null) return;
+        previewView.setParams(
+                prefs.getBoolean(StackPrefs.KEY_SYMMETRIC, false),
+                prefs.getBoolean(StackPrefs.KEY_FADE_BACK, true),
+                prefs.getInt(StackPrefs.KEY_OVERLAP_PCT, 42),
+                prefs.getInt(StackPrefs.KEY_SCALE_STEP_PCT, 8),
+                prefs.getInt(StackPrefs.KEY_MIN_SCALE_PCT, 74),
+                prefs.getInt(StackPrefs.KEY_FADE_STEP_PCT, 14)
+        );
+    }
+
+    private void refreshStatus() {
+        boolean xposedReady = StackPrefs.isWorldReadableActive(this);
+        if (xposedReady) {
+            xposedStatusTv.setText(t("● LSPosed / Vector Activo (XSharedPreferences listo)",
+                    "● LSPosed / Vector Active (XSharedPreferences ready)"));
+            xposedStatusTv.setTextColor(0xFF00E676);
+        } else {
+            xposedStatusTv.setText(t("● Activa ElKing StackRecents en LSPosed / Vector",
+                    "● Enable ElKing StackRecents inside LSPosed / Vector"));
+            xposedStatusTv.setTextColor(0xFFFFD54F);
+        }
+    }
+}

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ElKing StackRecents</string>
+    <string name="xposed_desc">Apps recientes apiladas estilo iOS para Launchers Android 12–16 (Transsion HiOS/XOS, Launcher3, Pixel) — ElKing Tech Solutions</string>
+</resources>

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Gold crown top -->
+    <path
+        android:fillColor="#D4AF37"
+        android:pathData="M36,34 L41,24 L48,30 L54,21 L60,30 L67,24 L72,34 Z" />
+    <!-- Card 1 (back) -->
+    <path
+        android:fillColor="#44162338"
+        android:strokeColor="#6600E5FF"
+        android:strokeWidth="1.4"
+        android:pathData="M24,44 L50,44 C52.2,44 54,45.8 54,48 L54,76 C54,78.2 52.2,80 50,80 L24,80 C21.8,80 20,78.2 20,76 L20,48 C20,45.8 21.8,44 24,44 Z" />
+    <!-- Card 2 (mid) -->
+    <path
+        android:fillColor="#99142236"
+        android:strokeColor="#AA00E5FF"
+        android:strokeWidth="1.6"
+        android:pathData="M36,41 L66,41 C68.8,41 71,43.2 71,46 L71,78 C71,80.8 68.8,83 66,83 L36,83 C33.2,83 31,80.8 31,78 L31,46 C31,43.2 33.2,41 36,41 Z" />
+    <!-- Card 3 (front) -->
+    <path
+        android:fillColor="#FF111D30"
+        android:strokeColor="#D4AF37"
+        android:strokeWidth="2.0"
+        android:pathData="M50,38 L82,38 C84.8,38 87,40.2 87,43 L87,81 C87,83.8 84.8,86 82,86 L50,86 C47.2,86 45,83.8 45,81 L45,43 C45,40.2 47.2,38 50,38 Z" />
+    <path
+        android:fillColor="#00E5FF"
+        android:pathData="M52,46 L80,46 L80,50 L52,50 Z" />
+</vector>
