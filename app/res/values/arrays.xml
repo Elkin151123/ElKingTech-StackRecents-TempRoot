@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string-array name="xposedscope">
+        <item>com.transsion.launcher3</item>
         <item>com.transsion.XOSLauncher</item>
         <item>com.transsion.xoslauncher</item>
         <item>com.transsion.XOSLauncher.upgrade</item>
@@ -9,7 +10,6 @@
         <item>com.transsion.hilauncher.upgrade</item>
         <item>com.transsion.itel.launcher</item>
         <item>com.transsion.launcher</item>
-        <item>com.transsion.launcher3</item>
         <item>com.transsion.os.launcher</item>
         <item>com.transsion.quickstep</item>
         <item>com.android.launcher3</item>

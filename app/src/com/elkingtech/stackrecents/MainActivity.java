@@ -147,7 +147,7 @@ public class MainActivity extends Activity {
         topRow.addView(langBtn);
 
         TextView title = new TextView(this);
-        title.setText("ElKing StackRecents  v1.0.3");
+        title.setText("ElKing StackRecents  v1.0.4");
         title.setTextColor(Color.WHITE);
         title.setTextSize(22f);
         title.setTypeface(Typeface.DEFAULT_BOLD);
@@ -268,9 +268,9 @@ public class MainActivity extends Activity {
         prLp.topMargin = dp(8);
         previewCard.addView(presetRow, prLp);
 
-        addPresetBtn(presetRow, t("iOS Clásico", "iOS Classic"), 48, 8, 74, 14, false, dp(6));
-        addPresetBtn(presetRow, t("Compacto", "Compact"), 56, 10, 68, 18, false, dp(6));
-        addPresetBtn(presetRow, t("Suave", "Soft"), 30, 5, 82, 8, true, 0);
+        addPresetBtn(presetRow, t("iOS Clásico", "iOS Classic"), 80, 8, 70, 14, false, dp(6));
+        addPresetBtn(presetRow, t("Compacto", "Compact"), 86, 10, 64, 18, false, dp(6));
+        addPresetBtn(presetRow, t("Suave", "Soft"), 64, 6, 78, 10, true, 0);
 
         // 4. Toggles Card
         LinearLayout togglesCard = new LinearLayout(this);
@@ -307,11 +307,11 @@ public class MainActivity extends Activity {
         root.addView(slidersCard, slLp);
 
         addSectionTitle(slidersCard, t("AJUSTES DE CURVA", "CURVE TUNING"));
-        addIntSlider(slidersCard, StackPrefs.KEY_OVERLAP_PCT, 48, 15, 72,
+        addIntSlider(slidersCard, StackPrefs.KEY_OVERLAP_PCT, 80, 30, 92,
                 t("Superposición horizontal", "Horizontal overlap"), "%");
         addIntSlider(slidersCard, StackPrefs.KEY_SCALE_STEP_PCT, 8, 2, 18,
                 t("Reducción por tarjeta", "Scale step per card"), "%");
-        addIntSlider(slidersCard, StackPrefs.KEY_MIN_SCALE_PCT, 74, 55, 92,
+        addIntSlider(slidersCard, StackPrefs.KEY_MIN_SCALE_PCT, 70, 50, 92,
                 t("Escala mínima trasera", "Minimum back scale"), "%");
         addIntSlider(slidersCard, StackPrefs.KEY_FADE_STEP_PCT, 14, 0, 30,
                 t("Atenuación por nivel", "Fade step per depth"), "%");
@@ -336,9 +336,9 @@ public class MainActivity extends Activity {
                         .putBoolean(StackPrefs.KEY_SYMMETRIC, false)
                         .putBoolean(StackPrefs.KEY_FADE_BACK, true)
                         .putBoolean(StackPrefs.KEY_SMART_TRANSITION, true)
-                        .putInt(StackPrefs.KEY_OVERLAP_PCT, 48)
+                        .putInt(StackPrefs.KEY_OVERLAP_PCT, 80)
                         .putInt(StackPrefs.KEY_SCALE_STEP_PCT, 8)
-                        .putInt(StackPrefs.KEY_MIN_SCALE_PCT, 74)
+                        .putInt(StackPrefs.KEY_MIN_SCALE_PCT, 70)
                         .putInt(StackPrefs.KEY_FADE_STEP_PCT, 14)
                         .putBoolean(StackPrefs.KEY_LANG_ES, isEs)
                         .apply();
@@ -494,9 +494,9 @@ public class MainActivity extends Activity {
         previewView.setParams(
                 prefs.getBoolean(StackPrefs.KEY_SYMMETRIC, false),
                 prefs.getBoolean(StackPrefs.KEY_FADE_BACK, true),
-                prefs.getInt(StackPrefs.KEY_OVERLAP_PCT, 48),
+                prefs.getInt(StackPrefs.KEY_OVERLAP_PCT, 80),
                 prefs.getInt(StackPrefs.KEY_SCALE_STEP_PCT, 8),
-                prefs.getInt(StackPrefs.KEY_MIN_SCALE_PCT, 74),
+                prefs.getInt(StackPrefs.KEY_MIN_SCALE_PCT, 70),
                 prefs.getInt(StackPrefs.KEY_FADE_STEP_PCT, 14)
         );
     }

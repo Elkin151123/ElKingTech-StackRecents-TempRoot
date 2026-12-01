@@ -20,9 +20,9 @@ public class StackPreviewView extends View {
 
     private boolean symmetric = false;
     private boolean fadeBack = true;
-    private int overlapPct = 42;
+    private int overlapPct = 80;
     private int scaleStepPct = 8;
-    private int minScalePct = 74;
+    private int minScalePct = 70;
     private int fadeStepPct = 14;
     private float density = 3f;
 
@@ -76,7 +76,7 @@ public class StackPreviewView extends View {
 
             float cw = baseW * scale;
             float ch = baseH * scale;
-            float spacing = baseW * 0.85f * (1f - ov * 0.85f);
+            float spacing = baseW * 0.92f * (1f - ov * 0.72f);
             float cx = symmetric
                     ? (w * 0.5f + norm * spacing)
                     : (w * 0.68f + norm * spacing);
