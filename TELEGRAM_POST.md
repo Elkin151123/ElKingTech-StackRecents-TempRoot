@@ -1,66 +1,52 @@
-# Publicaciones para Telegram — `[ElKing Tech] ElKing StackRecents` (ES / EN)
+# Telegram Post — ElKing StackRecents v1.1.0-beta.1 (Public Beta • Pro Channel Style)
+
+> **Imagen recomendada / Attach Banner:** `assets/preview_stackrecents_v110_beta.png`
 
 ---
 
-## Publicación 1 — Descripción + Link al Repo (Adjuntar capturas aquí)
+## Opción 1 — HTML directo para Telegram Bot API (`sendPhoto`, < 1024 caracteres)
 
-```text
-👑 [ElKing Tech] ElKing StackRecents v1.0.4 (iOS Stacked Recents) 👑
-Rey absoluto del sistema de tu equipo.
-🛡️ Nivel de Riesgo / Risk Level: 🟢 Cero Bootloop (LSPosed • Solo Launcher)
+```html
+<blockquote><b>ElKing StackRecents v1.1.0-beta.1 — iOS Recents (Beta)</b></blockquote>
 
-[🇪🇸 ESPAÑOL]
-✨ ¡Convierte tus aplicaciones recientes en una cascada apilada de 3+ tarjetas estilo iOS real para Infinix XOS, Tecno HiOS y Android 12–16!
+<blockquote expandable><b>Features / Novedades:</b>
+• Tarjetas apiladas 3D estilo iOS en Recientes (3+ apps visibles)
+• Scroll 100% fluido sin distorsión + selector automático de Launcher
+• Nuevo: Detector automático de actualizaciones vía GitHub + botón Reportar Bug
+• 100% en memoria vía LSPosed (Cero Bootloop)</blockquote>
 
-🔹 Novedades v1.0.4 (Verificado en vivo en Infinix Note 50 Pro / Android 16):
-• Scope corregido para com.transsion.launcher3 + protección de ClassLoader ante overlays del sistema.
-• Cascada iOS calibrada (80% superposición por defecto): apila 3+ tarjetas visibles con profundidad y brillo progresivo sin rebote al deslizar.
-• Transición inteligente al abrir app + botón obligatorio "Restablecer predeterminados".
-• Detección automática de tu Launcher en 1 toque.
+<blockquote>Status: Public Beta • Tested on Android 16 (XOS Launcher3) • Supports 12–16</blockquote>
 
-🔗 Repositorio GitHub y APK:
-https://github.com/Elkin151123/ElKingTech-StackRecents-TempRoot
+<blockquote>By: @ElKingTechSolutions</blockquote>
 
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+<blockquote>👉 <a href="https://github.com/Elkin151123/ElKingTech-StackRecents-TempRoot/releases/tag/v1.1.0-beta.1">Download Beta APK</a>
+👉 <a href="https://github.com/Elkin151123/ElKingTech-StackRecents-TempRoot/issues/new?template=bug_report.yml">Report Bug / Feedback</a>
+👉 <a href="https://t.me/ElKingTechSolutions">Channel</a></blockquote>
 
-[🇬🇧 ENGLISH]
-✨ Turn your Android recent apps into a true 3+ card iOS-style cascading deck on Infinix XOS, Tecno HiOS & Android 12–16!
-
-🔹 What's New in v1.0.4 (Live-verified on Infinix Note 50 Pro / Android 16):
-• Updated xposedscope for com.transsion.launcher3 + safe ClassLoader isolation against secondary overlay loads.
-• Calibrated iOS cascade (80% default overlap): shows 3+ stacked cards with depth & smooth fade and zero scroll snap-back.
-• Smart fullscreen launch transition + "Reset to Defaults" button + 1-tap auto Launcher detector.
-
-🔗 GitHub Repository & APK:
-https://github.com/Elkin151123/ElKingTech-StackRecents-TempRoot
-
-👇 Guía de instalación abajo / Installation guide below 👇
-👨‍💻 By ELKIN — @ElKingTechSolutions
+<blockquote>How to use: Activa en Vector/LSPosed (Launcher en Scope) y fuerza detención. Reporta cualquier bug o pasa el paquete de tu Launcher en GitHub. 🙏</blockquote>
 ```
 
 ---
 
-## Publicación 2 — Guía de Instalación (ES / EN)
+## Opción 2 — Texto limpio para copiar/pegar manual en Telegram Desktop
+*(Selecciona cada bloque y pulsa `Ctrl+Shift+.` en Telegram Desktop para darle formato Quote)*
 
 ```text
-📘 GUÍA DE INSTALACIÓN / INSTALLATION GUIDE
-👑 ElKing StackRecents v1.0.4 (LSPosed / Vector)
+ElKing StackRecents v1.1.0-beta.1 — iOS Recents (Public Beta)
 
-[🇪🇸 ESPAÑOL]
-1️⃣ Requisito: Tener activos ReZygisk (o ZygiskNext) + LSPosed / Vector.
-2️⃣ Desinstala cualquier versión previa e instala ElKingStackRecents_v1.0.4.apk (desde este canal o Releases en GitHub).
-3️⃣ Abre LSPosed / Vector → Módulos → activa ElKing StackRecents (ya recomienda automáticamente com.transsion.launcher3 / XOSLauncher / HiLauncher).
-4️⃣ Abre ElKing StackRecents → toca "Info del Launcher" → Forzar detención.
-5️⃣ Prueba los presets (iOS Clásico, Compacto, Suave) o usa "Restablecer predeterminados" cuando quieras.
+Features / Novedades:
+• Apilado 3D estilo iOS en Recientes (3+ tarjetas visibles)
+• Scroll fluido sin saltos ni deformaciones + detección automática de Launcher
+• Nuevo: Detector de actualizaciones vía GitHub Releases + botón directo Reportar Bug
+• 100% en memoria vía LSPosed (Cero Bootloop)
 
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Status: Public Beta • Tested on Android 16 (com.transsion.launcher3) • Supports 12–16
 
-[🇬🇧 ENGLISH]
-1️⃣ Prerequisite: Active ReZygisk (or ZygiskNext) + LSPosed / Vector.
-2️⃣ Uninstall any older version first and install ElKingStackRecents_v1.0.4.apk (from this channel or GitHub Releases).
-3️⃣ Open LSPosed / Vector → Modules → enable ElKing StackRecents, toggle ⋮ → Show system apps in Scope, and check your Launcher.
-4️⃣ Open ElKing StackRecents → tap "Launcher App Info" → Force stop.
-5️⃣ Pick a preset (iOS Classic, Compact, Soft) or tap "Reset to Defaults" anytime!
+By: @ElKingTechSolutions
 
-📢 @ElKingTechSolutions — #softreboot #logs
+👉 Download Beta APK: https://github.com/Elkin151123/ElKingTech-StackRecents-TempRoot/releases/tag/v1.1.0-beta.1
+👉 Report Bug / Feedback: https://github.com/Elkin151123/ElKingTech-StackRecents-TempRoot/issues/new?template=bug_report.yml
+👉 GitHub Repo: https://github.com/Elkin151123/ElKingTech-StackRecents-TempRoot
+
+How to use: Activa en Vector/LSPosed (Mostrar apps del sistema → tu Launcher) y fuerza detención del Launcher. Es Beta pública: cualquier detalle menor repórtalo desde Reportar Bug.
 ```
