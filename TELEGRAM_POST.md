@@ -1,10 +1,10 @@
-# Telegram Post — ElKing StackRecents v1.1.0-beta.1 (Public Beta • Pro Channel Style)
+# Telegram Post — ElKing StackRecents v1.1.0-beta.1 (Public Beta • Pro Bot Layout)
 
 > **Imagen recomendada / Attach Banner:** `assets/preview_stackrecents_v110_beta.png`
 
 ---
 
-## Opción 1 — HTML directo para Telegram Bot API (`sendPhoto`, < 1024 caracteres)
+## Opción 1 — Telegram Bot API (`sendPhoto` + `InlineKeyboardMarkup`, < 1024 caracteres)
 
 ```html
 <blockquote><b>ElKing StackRecents v1.1.0-beta.1 — iOS Recents (Beta)</b></blockquote>
@@ -19,11 +19,34 @@
 
 <blockquote>By: @ElKingTechSolutions</blockquote>
 
-<blockquote>👉 <a href="https://github.com/Elkin151123/ElKingTech-StackRecents-TempRoot/releases/tag/v1.1.0-beta.1">Download Beta APK</a>
-👉 <a href="https://github.com/Elkin151123/ElKingTech-StackRecents-TempRoot/issues/new?template=bug_report.yml">Report Bug / Feedback</a>
-👉 <a href="https://t.me/ElKingTechSolutions">Channel</a></blockquote>
-
 <blockquote>How to use: Activa en Vector/LSPosed (Launcher en Scope) y fuerza detención. Reporta cualquier bug o pasa el paquete de tu Launcher en GitHub. 🙏</blockquote>
+```
+
+```json
+{
+  "inline_keyboard": [
+    [
+      {
+        "text": "⬇ Download Beta APK",
+        "url": "https://github.com/Elkin151123/ElKingTech-StackRecents-TempRoot/releases/tag/v1.1.0-beta.1"
+      },
+      {
+        "text": "✦ Report Bug / Feedback",
+        "url": "https://github.com/Elkin151123/ElKingTech-StackRecents-TempRoot/issues/new?template=bug_report.yml"
+      }
+    ],
+    [
+      {
+        "text": "◈ GitHub & Guide",
+        "url": "https://github.com/Elkin151123/ElKingTech-StackRecents-TempRoot"
+      },
+      {
+        "text": "★ @ElKingTechSolutions",
+        "url": "https://t.me/ElKingTechSolutions"
+      }
+    ]
+  ]
+}
 ```
 
 ---

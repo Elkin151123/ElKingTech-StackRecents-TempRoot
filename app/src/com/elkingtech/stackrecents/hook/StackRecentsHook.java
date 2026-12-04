@@ -4,6 +4,7 @@ import android.os.SystemClock;
 import android.util.Log;
 import android.view.View;
 import android.view.ViewGroup;
+import com.elkingtech.stackrecents.RomDetector;
 import com.elkingtech.stackrecents.StackPrefs;
 import de.robv.android.xposed.IXposedHookLoadPackage;
 import de.robv.android.xposed.XC_MethodHook;
@@ -11,8 +12,10 @@ import de.robv.android.xposed.XSharedPreferences;
 import de.robv.android.xposed.XposedBridge;
 import de.robv.android.xposed.XposedHelpers;
 import de.robv.android.xposed.callbacks.XC_LoadPackage;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.IdentityHashMap;
+import java.util.Locale;
 import java.util.Set;
 
 public class StackRecentsHook implements IXposedHookLoadPackage {
@@ -20,11 +23,29 @@ public class StackRecentsHook implements IXposedHookLoadPackage {
     private static final long RELOAD_INTERVAL_MS = 2000L;
     private static final long LOG_INTERVAL_MS = 5000L;
 
+    private static final String[] RECENTS_CANDIDATES = new String[]{
+            "com.android.quickstep.views.RecentsView",
+            "com.android.launcher3.views.TrLauncherRecentsView",
+            "com.android.quickstep.views.LauncherRecentsView",
+            "com.transsion.quickstep.views.RecentsView",
+            "com.transsion.launcher3.quickstep.views.RecentsView",
+            "com.transsion.xoslauncher.quickstep.views.RecentsView",
+            "com.transsion.hilauncher.quickstep.views.RecentsView"
+    };
+
+    private static final String[] TASKVIEW_CANDIDATES = new String[]{
+            "com.android.quickstep.views.TaskView",
+            "com.transsion.views.TrTaskView",
+            "com.transsion.quickstep.views.TaskView",
+            "com.transsion.launcher3.quickstep.views.TaskView"
+    };
+
     private XSharedPreferences prefs;
     private long lastReloadAt = 0L;
     private long lastLogAt = 0L;
     private boolean applying = false;
     private boolean wasStacked = false;
+    private volatile boolean fallbackHookInstalled = false;
 
     private boolean enabled = true;
     private boolean symmetric = false;
@@ -36,27 +57,20 @@ public class StackRecentsHook implements IXposedHookLoadPackage {
     private int fadeStepPct = 14;
 
     private final Set<Class<?>> hookedRecentsClasses = Collections.newSetFromMap(new IdentityHashMap<Class<?>, Boolean>());
+    private final Set<Class<?>> hookedPagedClasses = Collections.newSetFromMap(new IdentityHashMap<Class<?>, Boolean>());
     private final IdentityHashMap<Class<?>, Boolean> taskViewClassCache = new IdentityHashMap<>();
+    private final IdentityHashMap<Class<?>, Boolean> inspectedViewGroupClasses = new IdentityHashMap<>();
 
     @Override
     public void handleLoadPackage(XC_LoadPackage.LoadPackageParam lpparam) throws Throwable {
         if (lpparam == null || lpparam.packageName == null) return;
-        String pkg = lpparam.packageName;
+        final String pkg = lpparam.packageName;
         if (StackPrefs.PKG.equals(pkg) || "android".equals(pkg) || "com.android.systemui".equals(pkg)) {
             return;
         }
 
-        final Class<?> recentsCls = XposedHelpers.findClassIfExists(
-                "com.android.quickstep.views.RecentsView", lpparam.classLoader);
-        if (recentsCls == null) {
-            return;
-        }
-        if (!hookedRecentsClasses.add(recentsCls)) {
-            return;
-        }
-
-        final Class<?> taskViewCls = XposedHelpers.findClassIfExists(
-                "com.android.quickstep.views.TaskView", lpparam.classLoader);
+        final ClassLoader cl = lpparam.classLoader;
+        final Class<?> taskViewCls = findFirstClass(cl, TASKVIEW_CANDIDATES);
 
         try {
             if (prefs == null) {
@@ -66,7 +80,73 @@ public class StackRecentsHook implements IXposedHookLoadPackage {
             prefs = null;
         }
         reloadPrefs(true);
-        String msg = "Loaded RecentsView hook v1.0.4 in " + pkg + " (prefsReady=" + (prefs != null) + ")";
+
+        boolean matchedKnown = false;
+        for (String clsName : RECENTS_CANDIDATES) {
+            Class<?> cand = XposedHelpers.findClassIfExists(clsName, cl);
+            if (cand != null) {
+                attachRecentsHooks(cand, taskViewCls, cl, pkg, false);
+                matchedKnown = true;
+            }
+        }
+
+        if (!matchedKnown && !fallbackHookInstalled) {
+            installDynamicDiscoveryHook(cl, taskViewCls, pkg);
+        }
+    }
+
+    private void installDynamicDiscoveryHook(final ClassLoader cl, final Class<?> taskViewCls, final String pkg) {
+        fallbackHookInstalled = true;
+        String msg = "Installed dynamic Recents discovery v1.1.0-beta.2 in " + pkg
+                + " [" + RomDetector.getSummary() + ", prefsReady=" + (prefs != null) + "]";
+        Log.i(TAG, msg);
+        XposedBridge.log("[" + TAG + "] " + msg);
+
+        try {
+            XposedBridge.hookAllMethods(ViewGroup.class, "dispatchDraw", new XC_MethodHook() {
+                @Override
+                protected void beforeHookedMethod(MethodHookParam param) {
+                    try {
+                        if (applying || !(param.thisObject instanceof ViewGroup)) return;
+                        ViewGroup vg = (ViewGroup) param.thisObject;
+                        Class<?> cls = vg.getClass();
+                        synchronized (hookedRecentsClasses) {
+                            if (hookedRecentsClasses.contains(cls)) {
+                                // Ya enganchado directamente; dispatchDraw propio de cls lo maneja
+                                return;
+                            }
+                        }
+                        Boolean knownMiss = inspectedViewGroupClasses.get(cls);
+                        if (Boolean.FALSE.equals(knownMiss)) {
+                            return;
+                        }
+                        if (vg.getWidth() <= 0 || isTaskView(vg, taskViewCls)) return;
+
+                        boolean isRecents = nameLooksLikeRecents(cls) || hasTaskViewChild(vg, taskViewCls);
+                        if (isRecents) {
+                            attachRecentsHooks(cls, taskViewCls, cl, pkg, true);
+                            applyStackCurve(vg, taskViewCls);
+                        } else if (vg.getChildCount() > 0) {
+                            inspectedViewGroupClasses.put(cls, Boolean.FALSE);
+                        }
+                    } catch (Throwable ignored) {}
+                }
+            });
+        } catch (Throwable ignored) {}
+    }
+
+    private void attachRecentsHooks(final Class<?> recentsCls, final Class<?> taskViewCls,
+                                    ClassLoader cl, String pkg, boolean dynamic) {
+        if (recentsCls == null) return;
+        synchronized (hookedRecentsClasses) {
+            if (!hookedRecentsClasses.add(recentsCls)) {
+                return;
+            }
+        }
+
+        String msg = (dynamic ? "Discovered RecentsView dynamically: " : "Loaded RecentsView hook v1.1.0-beta.2: ")
+                + recentsCls.getName() + " in " + pkg
+                + " [" + RomDetector.getSummary() + ", prefsReady=" + (prefs != null) + "]";
         Log.i(TAG, msg);
         XposedBridge.log("[" + TAG + "] " + msg);
 
@@ -88,12 +168,35 @@ public class StackRecentsHook implements IXposedHookLoadPackage {
             } catch (Throwable ignored) {}
         }
 
-        Class<?> pagedViewCls = XposedHelpers.findClassIfExists(
-                "com.android.launcher3.PagedView", lpparam.classLoader);
-        if (pagedViewCls != null) {
+        // Engancha la superclase PagedView (AOSP o Transsion) si existe en la jerarquía
+        Class<?> pagedViewCls = findPagedViewClass(recentsCls, cl);
+        if (pagedViewCls != null && hookedPagedClasses.add(pagedViewCls)) {
             for (String m : new String[]{"computeScroll", "onScrollChanged"}) {
                 try {
-                    XposedBridge.hookAllMethods(pagedViewCls, m, afterCurveHook);
+                    XposedBridge.hookAllMethods(pagedViewCls, m, new XC_MethodHook() {
+                        @Override
+                        protected void afterHookedMethod(MethodHookParam param) {
+                            try {
+                                if (applying) return;
+                                if (param.thisObject instanceof ViewGroup) {
+                                    ViewGroup vg = (ViewGroup) param.thisObject;
+                                    synchronized (hookedRecentsClasses) {
+                                        if (!hookedRecentsClasses.contains(vg.getClass())) {
+                                            boolean match = false;
+                                            for (Class<?> rc : hookedRecentsClasses) {
+                                                if (rc.isInstance(vg)) {
+                                                    match = true;
+                                                    break;
+                                                }
+                                            }
+                                            if (!match) return;
+                                        }
+                                    }
+                                    applyStackCurve(vg, taskViewCls);
+                                }
+                            } catch (Throwable ignored) {}
+                        }
+                    });
                 } catch (Throwable ignored) {}
             }
         }
@@ -115,6 +218,56 @@ public class StackRecentsHook implements IXposedHookLoadPackage {
         } catch (Throwable ignored) {}
     }
 
+    private static Class<?> findFirstClass(ClassLoader cl, String[] names) {
+        if (cl == null || names == null) return null;
+        for (String name : names) {
+            Class<?> c = XposedHelpers.findClassIfExists(name, cl);
+            if (c != null) return c;
+        }
+        return null;
+    }
+
+    private static Class<?> findPagedViewClass(Class<?> recentsCls, ClassLoader cl) {
+        Class<?> cur = recentsCls.getSuperclass();
+        int depth = 0;
+        while (cur != null && cur != ViewGroup.class && cur != Object.class && depth < 6) {
+            if (cur.getSimpleName().toLowerCase(Locale.US).contains("pagedview")) {
+                return cur;
+            }
+            cur = cur.getSuperclass();
+            depth++;
+        }
+        return findFirstClass(cl, new String[]{
+                "com.android.launcher3.PagedView",
+                "com.transsion.launcher3.PagedView"
+        });
+    }
+
+    private static boolean nameLooksLikeRecents(Class<?> cls) {
+        Class<?> cur = cls;
+        int depth = 0;
+        while (cur != null && cur != ViewGroup.class && cur != Object.class && depth < 5) {
+            String low = cur.getSimpleName().toLowerCase(Locale.US);
+            if (low.contains("recentsview")) {
+                return true;
+            }
+            cur = cur.getSuperclass();
+            depth++;
+        }
+        return false;
+    }
+
+    private boolean hasTaskViewChild(ViewGroup vg, Class<?> taskViewCls) {
+        int count = vg.getChildCount();
+        for (int i = 0; i < count; i++) {
+            View child = vg.getChildAt(i);
+            if (child != null && isTaskView(child, taskViewCls)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private boolean isTaskView(View child, Class<?> taskViewCls) {
         if (child == null) return false;
         Class<?> cls = child.getClass();
@@ -122,8 +275,20 @@ public class StackRecentsHook implements IXposedHookLoadPackage {
         if (cached != null) {
             return cached;
         }
-        boolean match = (taskViewCls != null && taskViewCls.isInstance(child))
-                || cls.getSimpleName().contains("TaskView");
+        boolean match = (taskViewCls != null && taskViewCls.isInstance(child));
+        if (!match) {
+            Class<?> cur = cls;
+            int depth = 0;
+            while (cur != null && cur != View.class && cur != Object.class && depth < 4) {
+                String low = cur.getSimpleName().toLowerCase(Locale.US);
+                if (low.contains("taskview") || low.contains("recenttask")) {
+                    match = true;
+                    break;
+                }
+                cur = cur.getSuperclass();
+                depth++;
+            }
+        }
         taskViewClassCache.put(cls, match);
         return match;
     }
@@ -157,37 +322,47 @@ public class StackRecentsHook implements IXposedHookLoadPackage {
         int count = recents.getChildCount();
         int firstCardW = 0;
         int taskCount = 0;
+        int[] rawLefts = new int[count];
         for (int i = 0; i < count; i++) {
             View child = recents.getChildAt(i);
             if (child != null && child.getVisibility() == View.VISIBLE && isTaskView(child, taskViewCls)) {
-                taskCount++;
+                rawLefts[taskCount++] = child.getLeft();
                 if (firstCardW == 0 && child.getWidth() > 0) {
                     firstCardW = child.getWidth();
                 }
             }
         }
+        if (taskCount == 0) return;
 
+        float actualStepW = resolveActualStepWidth(rawLefts, taskCount, firstCardW, parentW);
         int screenW = recents.getResources().getDisplayMetrics().widthPixels;
         float recentsScaleX = recents.getScaleX();
         float renderedCardW = firstCardW * Math.abs(recentsScaleX);
         float fillRatio = (screenW > 0 && firstCardW > 0) ? (renderedCardW / (float) screenW) : 0.70f;
 
         float weight;
-        if (!smartTransition || fillRatio <= 0.93f) {
+        if (!smartTransition || fillRatio <= 0.78f) {
             weight = 1.0f;
-        } else if (fillRatio >= 0.995f) {
+        } else if (fillRatio >= 0.975f) {
             weight = 0.0f;
         } else {
-            float t = 1.0f - ((fillRatio - 0.93f) / 0.065f);
-            weight = t * t * (3.0f - 2.0f * t);
+            float u = 1.0f - ((fillRatio - 0.78f) / 0.195f);
+            weight = u * u * u * (u * (u * 6.0f - 15.0f) + 10.0f);
         }
+        weight *= clamp01(recents.getAlpha());
+
+        // Usamos getConfiguration().getLayoutDirection() para detectar idioma RTL real del sistema (árabe, etc.)
+        // porque Transsion TrLauncherRecentsView fuerza View.LAYOUT_DIRECTION_RTL internamente incluso en español/inglés.
+        boolean isRtl = (recents.getResources().getConfiguration().getLayoutDirection() == View.LAYOUT_DIRECTION_RTL);
 
         long now = SystemClock.uptimeMillis();
         if ((now - lastLogAt) >= LOG_INTERVAL_MS && firstCardW > 0) {
             lastLogAt = now;
-            Log.i(TAG, "apply: ov=" + overlapPct + " scaleX=" + recentsScaleX
-                    + " cardW=" + firstCardW + " fill=" + fillRatio
-                    + " w=" + weight + " tasks=" + taskCount + " scrollX=" + recents.getScrollX());
+            Log.i(TAG, "apply [" + RomDetector.getRomFlavor() + "]: ov=" + overlapPct
+                    + " stepW=" + Math.round(actualStepW)
+                    + " scaleX=" + recentsScaleX + " cardW=" + firstCardW
+                    + " fill=" + fillRatio + " w=" + weight + " tasks=" + taskCount
+                    + " rtl=" + isRtl);
         }
 
         if (!enabled || weight <= 0.001f) {
@@ -198,6 +373,10 @@ public class StackRecentsHook implements IXposedHookLoadPackage {
                     for (int i = 0; i < count; i++) {
                         View child = recents.getChildAt(i);
                         if (child != null && isTaskView(child, taskViewCls)) {
+                            child.setTranslationX(0f);
+                            child.setScaleX(1f);
+                            child.setScaleY(1f);
+                            child.setAlpha(1f);
                             child.setTranslationZ(0f);
                         }
                     }
@@ -224,6 +403,8 @@ public class StackRecentsHook implements IXposedHookLoadPackage {
             float step = scaleStepPct / 100f;
             float minSc = minScalePct / 100f;
             float fade = fadeBack ? (fadeStepPct / 100f) : 0f;
+            float frontBias = 16f * density;
+            float parentCenter = scrollX + parentW * 0.5f;
 
             for (int i = 0; i < count; i++) {
                 View child = recents.getChildAt(i);
@@ -237,15 +418,18 @@ public class StackRecentsHook implements IXposedHookLoadPackage {
                 child.setPivotX(cardW * 0.5f);
                 child.setPivotY(cardH * 0.5f);
 
-                float stepW = Math.max((float) cardW * 1.07f, parentW * 0.65f);
                 float center = (child.getLeft() + child.getRight()) * 0.5f;
-                float norm = clampFloat((center - scrollX - parentW * 0.5f) / stepW, -5.0f, 5.0f);
+                float norm = clampFloat((center - parentCenter) / actualStepW, -5.0f, 5.0f);
+                if (isRtl) {
+                    norm = -norm;
+                }
 
                 float ty = Math.abs(child.getTranslationY());
-                float swipeFade = (ty > 12f * density)
-                        ? clamp01(1f - ((ty - 12f * density) / (cardH * 0.45f)))
+                boolean swipingDismiss = (ty > 8f * density);
+                float swipeDecay = swipingDismiss
+                        ? clamp01(1f - ((ty - 8f * density) / (cardH * 0.42f)))
                         : 1f;
-                float effW = weight * swipeFade;
+                float effW = weight * swipeDecay;
 
                 float targetScale;
                 float targetTx;
@@ -253,35 +437,40 @@ public class StackRecentsHook implements IXposedHookLoadPackage {
                 float targetZ;
 
                 if (!symmetric) {
-                    // Slight rightward framing bias (+18dp) on active card so 3+ left cards peek cleanly
-                    float frontBias = 18f * density;
-                    if (norm <= 0f) {
-                        float d = -norm;
-                        targetScale = Math.max(minSc, (float) Math.pow(1.0 - step, d));
-                        // Visual center spacing = stepW * (1 - ov) + mild fan compression for deep cards
-                        targetTx = frontBias + d * stepW * ov;
-                        targetAlpha = fadeBack ? Math.max(0.28f, (float) Math.pow(1.0 - fade, d)) : 1.0f;
-                        targetZ = Math.max(0f, (12f - d * 2.5f) * density);
-                    } else {
-                        float d = norm;
-                        targetScale = Math.min(1.03f, 1.0f + Math.min(d, 1.0f) * 0.015f);
-                        targetTx = frontBias + d * (18f * density);
-                        targetAlpha = 1.0f;
-                        targetZ = Math.min(18f * density, (12f + d * 2.5f) * density);
-                    }
+                    float dLeft = Math.max(0f, -norm);
+                    float leftScale = Math.max(minSc, (float) Math.pow(1.0 - step, dLeft));
+                    float leftTx = frontBias + dLeft * actualStepW * ov;
+                    float leftAlpha = fadeBack ? Math.max(0.28f, (float) Math.pow(1.0 - fade, dLeft)) : 1.0f;
+                    float leftZ = Math.max(0f, (12f - dLeft * 2.5f) * density);
+
+                    float dRight = Math.max(0f, norm);
+                    float rightScale = Math.min(1.03f, 1.0f + Math.min(dRight, 1.0f) * 0.015f);
+                    float rightTx = frontBias + dRight * (18f * density);
+                    float rightAlpha = 1.0f;
+                    float rightZ = Math.min(18f * density, (12f + dRight * 2.5f) * density);
+
+                    float blend = smoothstep(-0.35f, 0.35f, norm);
+                    targetScale = lerp(leftScale, rightScale, blend);
+                    targetTx = lerp(leftTx, rightTx, blend);
+                    targetAlpha = lerp(leftAlpha, rightAlpha, blend);
+                    targetZ = lerp(leftZ, rightZ, blend);
                 } else {
                     float d = Math.abs(norm);
                     targetScale = Math.max(minSc, (float) Math.pow(1.0 - step, d));
-                    targetTx = (norm >= 0f ? -1f : 1f) * d * stepW * ov;
+                    targetTx = (norm >= 0f ? -1f : 1f) * d * actualStepW * ov;
                     targetAlpha = fadeBack ? Math.max(0.30f, (float) Math.pow(1.0 - fade, d)) : 1.0f;
                     targetZ = Math.max(0f, (12f - d * 2.5f) * density);
+                }
+
+                if (isRtl) {
+                    targetTx = -targetTx;
                 }
 
                 child.setTranslationX(targetTx * effW);
                 float finalScale = 1.0f + (targetScale - 1.0f) * effW;
                 child.setScaleX(finalScale);
                 child.setScaleY(finalScale);
-                if (fadeBack) {
+                if (fadeBack && !swipingDismiss) {
                     child.setAlpha(1.0f + (targetAlpha - 1.0f) * effW);
                 }
                 child.setTranslationZ(targetZ * effW);
@@ -289,6 +478,33 @@ public class StackRecentsHook implements IXposedHookLoadPackage {
         } finally {
             applying = false;
         }
+    }
+
+    private static float resolveActualStepWidth(int[] rawLefts, int taskCount, int firstCardW, int parentW) {
+        float fallback = Math.max(firstCardW * 1.07f, parentW * 0.65f);
+        if (taskCount < 2) return fallback;
+        int[] sorted = Arrays.copyOf(rawLefts, taskCount);
+        Arrays.sort(sorted);
+        int[] diffs = new int[taskCount - 1];
+        int diffCount = 0;
+        for (int i = 0; i < taskCount - 1; i++) {
+            int d = sorted[i + 1] - sorted[i];
+            if (d > Math.max(40, firstCardW / 3)) {
+                diffs[diffCount++] = d;
+            }
+        }
+        if (diffCount == 0) return fallback;
+        Arrays.sort(diffs, 0, diffCount);
+        return (float) diffs[diffCount / 2];
+    }
+
+    private static float smoothstep(float edge0, float edge1, float x) {
+        float t = clamp01((x - edge0) / (edge1 - edge0));
+        return t * t * (3.0f - 2.0f * t);
+    }
+
+    private static float lerp(float a, float b, float t) {
+        return a + (b - a) * t;
     }
 
     private static float clamp01(float v) {
