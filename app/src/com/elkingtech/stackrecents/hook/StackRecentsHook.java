@@ -60,6 +60,8 @@ public class StackRecentsHook implements IXposedHookLoadPackage {
     private final Set<Class<?>> hookedPagedClasses = Collections.newSetFromMap(new IdentityHashMap<Class<?>, Boolean>());
     private final IdentityHashMap<Class<?>, Boolean> taskViewClassCache = new IdentityHashMap<>();
     private final IdentityHashMap<Class<?>, Boolean> inspectedViewGroupClasses = new IdentityHashMap<>();
+    private final IdentityHashMap<View, Float> lastWrittenTx = new IdentityHashMap<>();
+    private final IdentityHashMap<View, Float> lastLauncherTx = new IdentityHashMap<>();
 
     @Override
     public void handleLoadPackage(XC_LoadPackage.LoadPackageParam lpparam) throws Throwable {
@@ -323,16 +325,25 @@ public class StackRecentsHook implements IXposedHookLoadPackage {
         int firstCardW = 0;
         int taskCount = 0;
         int[] rawLefts = new int[count];
+        int minLeft = Integer.MAX_VALUE;
+        int maxLeft = Integer.MIN_VALUE;
         for (int i = 0; i < count; i++) {
             View child = recents.getChildAt(i);
             if (child != null && child.getVisibility() == View.VISIBLE && isTaskView(child, taskViewCls)) {
-                rawLefts[taskCount++] = child.getLeft();
+                int l = child.getLeft();
+                rawLefts[taskCount++] = l;
+                if (l < minLeft) minLeft = l;
+                if (l > maxLeft) maxLeft = l;
                 if (firstCardW == 0 && child.getWidth() > 0) {
                     firstCardW = child.getWidth();
                 }
             }
         }
         if (taskCount == 0) return;
+
+        // Detecta layouts apilados (como Transsion X6886/HiOS 16) donde todos los TaskView comparten getLeft().
+        boolean sameLeftLayout = (taskCount >= 2)
+                && ((maxLeft - minLeft) <= Math.max(40, firstCardW / 3));
 
         float actualStepW = resolveActualStepWidth(rawLefts, taskCount, firstCardW, parentW);
         int screenW = recents.getResources().getDisplayMetrics().widthPixels;
@@ -358,11 +369,25 @@ public class StackRecentsHook implements IXposedHookLoadPackage {
         long now = SystemClock.uptimeMillis();
         if ((now - lastLogAt) >= LOG_INTERVAL_MS && firstCardW > 0) {
             lastLogAt = now;
+            int sx = recents.getScrollX();
+            StringBuilder diag = new StringBuilder();
+            int shown = 0;
+            for (int i = 0; i < count && shown < 3; i++) {
+                View c = recents.getChildAt(i);
+                if (c != null && c.getVisibility() == View.VISIBLE && isTaskView(c, taskViewCls)) {
+                    Float lw = lastWrittenTx.get(c);
+                    diag.append(" [").append(shown).append(":L=").append(c.getLeft())
+                            .append(",tx=").append(Math.round(c.getTranslationX()))
+                            .append(",lw=").append(lw == null ? "n" : Math.round(lw))
+                            .append(",a=").append(Math.round(c.getAlpha() * 100)).append("]");
+                    shown++;
+                }
+            }
             Log.i(TAG, "apply [" + RomDetector.getRomFlavor() + "]: ov=" + overlapPct
                     + " stepW=" + Math.round(actualStepW)
                     + " scaleX=" + recentsScaleX + " cardW=" + firstCardW
-                    + " fill=" + fillRatio + " w=" + weight + " tasks=" + taskCount
-                    + " rtl=" + isRtl);
+                    + " sx=" + sx + " w=" + weight + " tasks=" + taskCount
+                    + " sameLeft=" + sameLeftLayout + diag.toString());
         }
 
         if (!enabled || weight <= 0.001f) {
@@ -378,6 +403,11 @@ public class StackRecentsHook implements IXposedHookLoadPackage {
                             child.setScaleY(1f);
                             child.setAlpha(1f);
                             child.setTranslationZ(0f);
+                            lastWrittenTx.remove(child);
+                            lastLauncherTx.remove(child);
+                            if (child instanceof ViewGroup) {
+                                applyRearHeaderAlpha((ViewGroup) child, 1f, 0);
+                            }
                         }
                     }
                 } finally {
@@ -405,6 +435,7 @@ public class StackRecentsHook implements IXposedHookLoadPackage {
             float fade = fadeBack ? (fadeStepPct / 100f) : 0f;
             float frontBias = 16f * density;
             float parentCenter = scrollX + parentW * 0.5f;
+            int taskIdx = 0;
 
             for (int i = 0; i < count; i++) {
                 View child = recents.getChildAt(i);
@@ -418,9 +449,39 @@ public class StackRecentsHook implements IXposedHookLoadPackage {
                 child.setPivotX(cardW * 0.5f);
                 child.setPivotY(cardH * 0.5f);
 
-                float center = (child.getLeft() + child.getRight()) * 0.5f;
-                float norm = clampFloat((center - parentCenter) / actualStepW, -5.0f, 5.0f);
-                if (isRtl) {
+                float norm;
+                float nativeTxForStack = 0f;
+                boolean hasNativeTx = false;
+                if (sameLeftLayout) {
+                    // Launcher Transsion 17.3+ (X6886/HiOS) mueve los TaskView mediante translationX nativo con scrollX=0.
+                    // Respetamos nativeTx 1:1 para no bloquear el deslizamiento del dedo y solo derivamos profundidad (norm).
+                    float curTx = child.getTranslationX();
+                    Float prevWritten = lastWrittenTx.get(child);
+                    float nativeTx;
+                    if (prevWritten == null || Math.abs(curTx - prevWritten) > 0.5f) {
+                        nativeTx = curTx;
+                        lastLauncherTx.put(child, curTx);
+                    } else {
+                        Float saved = lastLauncherTx.get(child);
+                        nativeTx = (saved != null) ? saved : 0f;
+                    }
+                    nativeTxForStack = nativeTx;
+                    hasNativeTx = true;
+                    float leftStep = Math.max(80f, cardW * 0.22f);
+                    float rightStep = Math.max(200f, cardW * 0.80f);
+                    if (nativeTx < 0f) {
+                        norm = clampFloat(nativeTx / leftStep, -5.0f, 0.0f);
+                    } else if (nativeTx > 0f) {
+                        norm = clampFloat(nativeTx / rightStep, 0.0f, 5.0f);
+                    } else {
+                        norm = 0f;
+                    }
+                } else {
+                    float center = (child.getLeft() + child.getRight()) * 0.5f;
+                    norm = clampFloat((center - parentCenter) / actualStepW, -5.0f, 5.0f);
+                }
+                taskIdx++;
+                if (isRtl && !hasNativeTx) {
                     norm = -norm;
                 }
 
@@ -436,10 +497,25 @@ public class StackRecentsHook implements IXposedHookLoadPackage {
                 float targetAlpha;
                 float targetZ;
 
-                if (!symmetric) {
+                if (hasNativeTx) {
+                    // Mantiene intacto el arrastre hacia la derecha y modula solo el abanico trasero con ov.
+                    float fanFactor = clampFloat(1.0f + (0.80f - ov) * 2.0f, 0.55f, 1.85f);
+                    targetTx = (nativeTxForStack < 0f) ? (nativeTxForStack * fanFactor) : nativeTxForStack;
+                    float d = Math.abs(norm);
+                    float backScale = Math.max(minSc, (float) Math.pow(1.0 - step, d));
+                    float backAlpha = fadeBack ? Math.max(0.28f, (float) Math.pow(1.0 - fade, d)) : 1.0f;
+                    targetScale = (nativeTxForStack < 0f) ? backScale : 1.0f;
+                    targetAlpha = (nativeTxForStack < 0f) ? backAlpha : 1.0f;
+                    targetZ = (nativeTxForStack < 0f)
+                            ? Math.max(0f, (12f - d * 2.5f) * density)
+                            : Math.min(18f * density, (12f + d * 2.5f) * density);
+                } else if (!symmetric) {
                     float dLeft = Math.max(0f, -norm);
                     float leftScale = Math.max(minSc, (float) Math.pow(1.0 - step, dLeft));
-                    float leftTx = frontBias + dLeft * actualStepW * ov;
+                    // En sameLeftLayout las tarjetas parten en la misma X: desplazamos hacia la izquierda por (1 - ov).
+                    float leftTx = sameLeftLayout
+                            ? (frontBias - dLeft * actualStepW * (1f - ov))
+                            : (frontBias + dLeft * actualStepW * ov);
                     float leftAlpha = fadeBack ? Math.max(0.28f, (float) Math.pow(1.0 - fade, dLeft)) : 1.0f;
                     float leftZ = Math.max(0f, (12f - dLeft * 2.5f) * density);
 
@@ -457,16 +533,22 @@ public class StackRecentsHook implements IXposedHookLoadPackage {
                 } else {
                     float d = Math.abs(norm);
                     targetScale = Math.max(minSc, (float) Math.pow(1.0 - step, d));
-                    targetTx = (norm >= 0f ? -1f : 1f) * d * actualStepW * ov;
+                    float symStep = sameLeftLayout ? (1f - ov) : ov;
+                    float symDir = sameLeftLayout ? (norm >= 0f ? 1f : -1f) : (norm >= 0f ? -1f : 1f);
+                    targetTx = symDir * d * actualStepW * symStep;
                     targetAlpha = fadeBack ? Math.max(0.30f, (float) Math.pow(1.0 - fade, d)) : 1.0f;
                     targetZ = Math.max(0f, (12f - d * 2.5f) * density);
                 }
 
-                if (isRtl) {
+                if (isRtl && !hasNativeTx) {
                     targetTx = -targetTx;
                 }
 
-                child.setTranslationX(targetTx * effW);
+                float appliedTx = hasNativeTx ? targetTx : (targetTx * effW);
+                child.setTranslationX(appliedTx);
+                if (sameLeftLayout) {
+                    lastWrittenTx.put(child, appliedTx);
+                }
                 float finalScale = 1.0f + (targetScale - 1.0f) * effW;
                 child.setScaleX(finalScale);
                 child.setScaleY(finalScale);
@@ -474,9 +556,43 @@ public class StackRecentsHook implements IXposedHookLoadPackage {
                     child.setAlpha(1.0f + (targetAlpha - 1.0f) * effW);
                 }
                 child.setTranslationZ(targetZ * effW);
+
+                // Evita que la cabecera de la tarjeta trasera (icon_text_collapsed) se encime en layouts apilados.
+                if (sameLeftLayout && child instanceof ViewGroup) {
+                    float rearFade = (nativeTxForStack < 0f)
+                            ? clamp01(1f - smoothstep(0.15f, 0.55f, Math.abs(norm)))
+                            : 1f;
+                    float headerAlpha = lerp(1f, rearFade, effW);
+                    applyRearHeaderAlpha((ViewGroup) child, headerAlpha, 0);
+                }
             }
         } finally {
             applying = false;
+        }
+    }
+
+    private static void applyRearHeaderAlpha(ViewGroup vg, float alpha, int depth) {
+        if (vg == null || depth > 3) return;
+        int n = vg.getChildCount();
+        for (int i = 0; i < n; i++) {
+            View c = vg.getChildAt(i);
+            if (c == null) continue;
+            int id = c.getId();
+            if (id != View.NO_ID) {
+                try {
+                    String name = c.getResources().getResourceEntryName(id);
+                    if (name != null) {
+                        String low = name.toLowerCase(Locale.US);
+                        if (low.contains("icon_text") || low.contains("small_window") || low.contains("task_icon")) {
+                            c.setAlpha(alpha);
+                            continue;
+                        }
+                    }
+                } catch (Throwable ignored) {}
+            }
+            if (c instanceof ViewGroup && depth < 3) {
+                applyRearHeaderAlpha((ViewGroup) c, alpha, depth + 1);
+            }
         }
     }
 
