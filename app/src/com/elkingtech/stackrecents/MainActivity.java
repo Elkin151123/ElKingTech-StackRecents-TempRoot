@@ -44,6 +44,7 @@ import android.view.WindowManager;
 import android.view.animation.OvershootInterpolator;
 import android.view.animation.PathInterpolator;
 import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
@@ -62,7 +63,7 @@ import java.util.Locale;
  * Estética basada en code.html bajo Liquid Glass v3.3 sin vidrio anidado y compatibilidad API 33–36.
  */
 public class MainActivity extends Activity {
-    private static final String APP_VERSION = "1.1.0-beta.4";
+    private static final String APP_VERSION = "1.2.0-beta.2";
     private static final String TELEGRAM_CHANNEL_URL = "https://t.me/ElKingTechSolutions";
     private static final String PAYPAL_DONATE_URL = "https://paypal.me/elkin1511";
     private static final String DIRECT_CONTACT_URL = "https://t.me/ELKING1511";
@@ -74,12 +75,14 @@ public class MainActivity extends Activity {
     private static final int TAB_AJUSTES = 3;
     private static final int TAB_COUNT = 4;
 
-    // Presets oficiales alineados con los rangos reales de StackRecentsHook.
-    private static final int[] PRESET_OV = new int[]{80, 86, 64};
-    private static final int[] PRESET_STEP = new int[]{8, 10, 6};
-    private static final int[] PRESET_MIN_SC = new int[]{70, 64, 78};
-    private static final int[] PRESET_FADE = new int[]{14, 18, 10};
-    private static final boolean[] PRESET_SYM = new boolean[]{false, false, true};
+    // Perfiles universales de densidad/ergonomía compatibles con los 8 estilos.
+    private static final int PRESET_COUNT = 4;
+    private static final int[] PRESET_OV = new int[]{80, 86, 64, 78};
+    private static final int[] PRESET_STEP = new int[]{8, 10, 6, 8};
+    private static final int[] PRESET_MIN_SC = new int[]{70, 64, 78, 70};
+    private static final int[] PRESET_FADE = new int[]{14, 18, 10, 14};
+    private static final int[] PRESET_TILT = new int[]{60, 75, 40, 60};
+    private static final boolean[] PRESET_MINI = new boolean[]{false, false, false, true};
 
     // Curvas y tiempos nativos del Framework alineados con code.html / motion-maestro.
     private static final PathInterpolator INTERP_CAPSULE = new PathInterpolator(0.22f, 1f, 0.36f, 1f);
@@ -147,22 +150,30 @@ public class MainActivity extends Activity {
     private TextView presetBadgeTv;
     private View presetIndicator;
     private FrameLayout presetHost;
-    private final TextView[] presetButtons = new TextView[3];
+    private final TextView[] presetButtons = new TextView[PRESET_COUNT];
+    private final TextView[] styleChips = new TextView[StackPrefs.RECENTS_STYLE_COUNT];
     private StackPreviewView previewView;
 
     private LiquidGlassSwitch masterSwitch;
     private LiquidGlassSwitch symSwitch;
     private LiquidGlassSwitch fadeBackSwitch;
     private LiquidGlassSwitch smartTransSwitch;
+    private LiquidGlassSwitch miniModeSwitch;
+    private LiquidGlassSwitch hideRearHeadersSwitch;
+    private LiquidGlassSwitch reverseStackSwitch;
 
     private SeekBar overlapSeek;
     private SeekBar scaleStepSeek;
     private SeekBar minScaleSeek;
     private SeekBar fadeStepSeek;
+    private SeekBar tiltIntensitySeek;
+    private SeekBar backBlurSeek;
     private TextView overlapValTv;
     private TextView scaleStepValTv;
     private TextView minScaleValTv;
     private TextView fadeStepValTv;
+    private TextView tiltIntensityValTv;
+    private TextView backBlurValTv;
     private LinearLayout fadeSliderRow;
 
     // Telemetría de solo lectura en Tab 3 (Cristal).
@@ -797,6 +808,64 @@ public class MainActivity extends Activity {
         previewFrame.addView(previewView, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
+        // Selector horizontal de los 8 estilos GPU-seguros (chips planos concéntricos, cero vidrio anidado).
+        TextView styleTitleTv = new TextView(this);
+        styleTitleTv.setText(s(UiStrings.K_STYLE_SECTION_TITLE));
+        styleTitleTv.setTextColor(accentGold());
+        styleTitleTv.setTextSize(10.5f);
+        styleTitleTv.setTypeface(Typeface.DEFAULT_BOLD);
+        styleTitleTv.setIncludeFontPadding(true);
+        LinearLayout.LayoutParams stLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        stLp.topMargin = dp(10);
+        previewCard.addView(styleTitleTv, stLp);
+
+        HorizontalScrollView styleScroll = new HorizontalScrollView(this);
+        styleScroll.setHorizontalScrollBarEnabled(false);
+        styleScroll.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        LinearLayout.LayoutParams ssLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        ssLp.topMargin = dp(6);
+        previewCard.addView(styleScroll, ssLp);
+
+        LinearLayout styleRow = new LinearLayout(this);
+        styleRow.setOrientation(LinearLayout.HORIZONTAL);
+        styleRow.setGravity(Gravity.CENTER_VERTICAL);
+        styleScroll.addView(styleRow, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        for (int i = 0; i < StackPrefs.RECENTS_STYLE_COUNT; i++) {
+            final int styleIdx = i;
+            TextView chip = new TextView(this);
+            chip.setText(s(UiStrings.styleKey(i)));
+            chip.setTextSize(11f);
+            chip.setTypeface(Typeface.DEFAULT_BOLD);
+            chip.setIncludeFontPadding(true);
+            chip.setMaxLines(1);
+            chip.setGravity(Gravity.CENTER);
+            chip.setMinHeight(dp(34));
+            chip.setPaddingRelative(dp(12), dp(6), dp(12), dp(6));
+            LiquidGlassUiEngine.attachSquishTouch(chip);
+            chip.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    triggerHaptic(v, true);
+                    prefs.edit().putInt(StackPrefs.KEY_RECENTS_STYLE, styleIdx).apply();
+                    updateStyleChipVisuals();
+                    syncPreview();
+                    showToastPill(sf(UiStrings.K_MSG_STYLE_FMT, s(UiStrings.styleKey(styleIdx))));
+                }
+            });
+            LinearLayout.LayoutParams chipLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            if (i < StackPrefs.RECENTS_STYLE_COUNT - 1) {
+                chipLp.setMarginEnd(dp(6));
+            }
+            styleChips[i] = chip;
+            styleRow.addView(chip, chipLp);
+        }
+        updateStyleChipVisuals();
+
         // Selector segmentado de 3 presets con cápsula deslizante GPU (LTR fijo en vistas Canvas/arrastre).
         presetHost = new FrameLayout(this);
         presetHost.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
@@ -826,27 +895,27 @@ public class MainActivity extends Activity {
         String[] pNames = new String[]{
                 s(UiStrings.K_PRESET_CLASSIC),
                 s(UiStrings.K_PRESET_COMPACT),
-                s(UiStrings.K_PRESET_SOFT)
+                s(UiStrings.K_PRESET_SOFT),
+                s(UiStrings.K_PRESET_ONE_HAND)
         };
-        for (int i = 0; i < 3; i++) {
-            final int idx = i;
+        for (int i = 0; i < PRESET_COUNT; i++) {
             TextView btn = new TextView(this);
             btn.setText(pNames[i]);
-            btn.setTextSize(10.5f);
+            btn.setTextSize(10.0f);
             btn.setTypeface(Typeface.DEFAULT_BOLD);
             btn.setGravity(Gravity.CENTER);
             btn.setIncludeFontPadding(true);
             btn.setMaxLines(2);
             btn.setEllipsize(TextUtils.TruncateAt.END);
             btn.setMinHeight(dp(36));
-            btn.setPaddingRelative(dp(6), dp(6), dp(6), dp(6));
+            btn.setPaddingRelative(dp(4), dp(6), dp(4), dp(6));
             btn.setClickable(false);
             btn.setFocusable(false);
             presetButtons[i] = btn;
             presetRow.addView(btn, new LinearLayout.LayoutParams(
                     0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         }
-        // Permite arrastrar la píldora Liquid Glass de presets con el dedo + agrandamiento/elasticidad.
+        // Permite arrastrar la píldora Liquid Glass de perfiles con el dedo + agrandamiento/elasticidad.
         presetHost.setOnTouchListener(new View.OnTouchListener() {
             @Override
             public boolean onTouch(View v, MotionEvent ev) {
@@ -854,8 +923,8 @@ public class MainActivity extends Activity {
                 int padS = v.getPaddingStart();
                 int availW = v.getWidth() - padS - v.getPaddingEnd();
                 if (availW <= 0) return false;
-                int slotW = availW / 3;
-                float maxTx = slotW * 2f;
+                int slotW = availW / PRESET_COUNT;
+                float maxTx = slotW * (PRESET_COUNT - 1f);
                 int action = ev.getActionMasked();
                 if (action == MotionEvent.ACTION_DOWN) {
                     if (v.getParent() != null) v.getParent().requestDisallowInterceptTouchEvent(true);
@@ -863,8 +932,8 @@ public class MainActivity extends Activity {
                     presetLastX = ev.getX();
                     lastPresetHoverIdx = -1;
                     float localX = Math.max(0f, Math.min(availW - 1f, ev.getX() - padS));
-                    int rawIdx = Math.max(0, Math.min(2, (int) (localX / slotW)));
-                    int idx = isRtlLayout() ? (2 - rawIdx) : rawIdx;
+                    int rawIdx = Math.max(0, Math.min(PRESET_COUNT - 1, (int) (localX / slotW)));
+                    int idx = isRtlLayout() ? (PRESET_COUNT - 1 - rawIdx) : rawIdx;
                     lastPresetHoverIdx = idx;
                     float tx = Math.max(0f, Math.min(maxTx, localX - slotW * 0.5f));
                     presetIndicator.animate().cancel();
@@ -890,8 +959,8 @@ public class MainActivity extends Activity {
                         presetIndicator.setScaleX(stretch);
                         presetIndicator.setScaleY(1f / (float) Math.sqrt(stretch));
                     }
-                    int rawIdx = Math.max(0, Math.min(2, (int) (localX / slotW)));
-                    int idx = isRtlLayout() ? (2 - rawIdx) : rawIdx;
+                    int rawIdx = Math.max(0, Math.min(PRESET_COUNT - 1, (int) (localX / slotW)));
+                    int idx = isRtlLayout() ? (PRESET_COUNT - 1 - rawIdx) : rawIdx;
                     if (idx != lastPresetHoverIdx) {
                         lastPresetHoverIdx = idx;
                         updatePresetTextTint(idx);
@@ -901,7 +970,7 @@ public class MainActivity extends Activity {
                 } else if ((action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) && presetDragging) {
                     if (v.getParent() != null) v.getParent().requestDisallowInterceptTouchEvent(false);
                     presetDragging = false;
-                    int target = Math.max(0, Math.min(2, lastPresetHoverIdx >= 0 ? lastPresetHoverIdx : 0));
+                    int target = Math.max(0, Math.min(PRESET_COUNT - 1, lastPresetHoverIdx >= 0 ? lastPresetHoverIdx : 0));
                     if (!reducedMotion) {
                         presetIndicator.animate().cancel();
                         presetIndicator.animate().scaleX(1f).scaleY(1f)
@@ -1049,9 +1118,15 @@ public class MainActivity extends Activity {
         fadeBackSwitch = addSwitchRow(behaviorCard, StackPrefs.KEY_FADE_BACK, true,
                 s(UiStrings.K_SW_FADE_TITLE), s(UiStrings.K_SW_FADE_SUB), true);
         smartTransSwitch = addSwitchRow(behaviorCard, StackPrefs.KEY_SMART_TRANSITION, true,
-                s(UiStrings.K_SW_SMART_TITLE), s(UiStrings.K_SW_SMART_SUB), false);
+                s(UiStrings.K_SW_SMART_TITLE), s(UiStrings.K_SW_SMART_SUB), true);
+        miniModeSwitch = addSwitchRow(behaviorCard, StackPrefs.KEY_MINI_MODE, false,
+                s(UiStrings.K_SW_MINI_TITLE), s(UiStrings.K_SW_MINI_SUB), true);
+        hideRearHeadersSwitch = addSwitchRow(behaviorCard, StackPrefs.KEY_HIDE_REAR_HEADERS, true,
+                s(UiStrings.K_SW_HIDE_HEADERS_TITLE), s(UiStrings.K_SW_HIDE_HEADERS_SUB), true);
+        reverseStackSwitch = addSwitchRow(behaviorCard, StackPrefs.KEY_REVERSE_STACK, false,
+                s(UiStrings.K_SW_REVERSE_TITLE), s(UiStrings.K_SW_REVERSE_SUB), false);
 
-        // Tarjeta 2: 4 sliders reales con rangos exactos del hook.
+        // Tarjeta 2: 6 sliders reales con rangos exactos del hook.
         LinearLayout slidersCard = createRootCard(0x88D4AF37);
         panel.addView(slidersCard, cardLayoutParams(dp(12)));
 
@@ -1073,10 +1148,52 @@ public class MainActivity extends Activity {
         minScaleValTv = ms.valueTv;
 
         SliderHolder fd = addSliderRow(slidersCard, StackPrefs.KEY_FADE_STEP_PCT, 14, 0, 30,
-                s(UiStrings.K_SL_FADE_STEP), "%", false);
+                s(UiStrings.K_SL_FADE_STEP), "%", true);
         fadeStepSeek = fd.seekBar;
         fadeStepValTv = fd.valueTv;
         fadeSliderRow = fd.container;
+
+        SliderHolder ti = addSliderRow(slidersCard, StackPrefs.KEY_TILT_INTENSITY_PCT,
+                StackPrefs.DEF_TILT_INTENSITY_PCT, 0, 100,
+                s(UiStrings.K_SL_TILT_INTENSITY), "%", true);
+        tiltIntensitySeek = ti.seekBar;
+        tiltIntensityValTv = ti.valueTv;
+
+        SliderHolder bb = addSliderRow(slidersCard, StackPrefs.KEY_BACK_BLUR_PX,
+                StackPrefs.DEF_BACK_BLUR_PX, 0, StackPrefs.MAX_BACK_BLUR_PX,
+                s(UiStrings.K_SL_BACK_BLUR), "px", false);
+        backBlurSeek = bb.seekBar;
+        backBlurValTv = bb.valueTv;
+
+        // Regla UX: botón local para restablecer únicamente los 6 sliders de curva sin tocar idioma ni cristal.
+        TextView resetCurveBtn = createFlatButton(
+                s(UiStrings.K_ACTION_RESET),
+                isFrostedUi() ? 0x22B3261E : 0xFF410002,
+                isFrostedUi() ? 0xFFB3261E : 0xFFFFB4AB,
+                isFrostedUi() ? 0xAAB3261E : 0xFFDE3730,
+                99f);
+        resetCurveBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                triggerHaptic(v, true);
+                prefs.edit()
+                        .putInt(StackPrefs.KEY_OVERLAP_PCT, 80)
+                        .putInt(StackPrefs.KEY_SCALE_STEP_PCT, 8)
+                        .putInt(StackPrefs.KEY_MIN_SCALE_PCT, 70)
+                        .putInt(StackPrefs.KEY_FADE_STEP_PCT, 14)
+                        .putInt(StackPrefs.KEY_TILT_INTENSITY_PCT, StackPrefs.DEF_TILT_INTENSITY_PCT)
+                        .putInt(StackPrefs.KEY_BACK_BLUR_PX, StackPrefs.DEF_BACK_BLUR_PX)
+                        .apply();
+                syncControlsFromPrefs(!reducedMotion);
+                syncPreview();
+                updatePresetVisuals(!reducedMotion);
+                showToastPill(s(UiStrings.K_MSG_CURVE_RESET_DONE));
+            }
+        });
+        LinearLayout.LayoutParams rcLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        rcLp.topMargin = dp(12);
+        slidersCard.addView(resetCurveBtn, rcLp);
     }
 
     private void buildTabCristal(LinearLayout panel) {
@@ -1251,6 +1368,12 @@ public class MainActivity extends Activity {
                         .putInt(StackPrefs.KEY_SCALE_STEP_PCT, 8)
                         .putInt(StackPrefs.KEY_MIN_SCALE_PCT, 70)
                         .putInt(StackPrefs.KEY_FADE_STEP_PCT, 14)
+                        .putInt(StackPrefs.KEY_RECENTS_STYLE, StackPrefs.DEF_RECENTS_STYLE)
+                        .putInt(StackPrefs.KEY_TILT_INTENSITY_PCT, StackPrefs.DEF_TILT_INTENSITY_PCT)
+                        .putBoolean(StackPrefs.KEY_MINI_MODE, false)
+                        .putInt(StackPrefs.KEY_BACK_BLUR_PX, StackPrefs.DEF_BACK_BLUR_PX)
+                        .putBoolean(StackPrefs.KEY_HIDE_REAR_HEADERS, true)
+                        .putBoolean(StackPrefs.KEY_REVERSE_STACK, false)
                         .putInt(StackPrefs.KEY_UI_GLASS_STYLE, StackPrefs.DEF_UI_GLASS_STYLE)
                         .putString(StackPrefs.KEY_LANG_CODE, keepLangCode)
                         .putBoolean(StackPrefs.KEY_LANG_ES, keepLangEs)
@@ -1698,7 +1821,7 @@ public class MainActivity extends Activity {
 
     private void updatePresetTextTint(int hoveredIdx) {
         int activeTint = isFrostedUi() ? 0xFFFFFFFF : 0xFFECF0FF;
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < PRESET_COUNT; i++) {
             if (presetButtons[i] != null) {
                 presetButtons[i].setTextColor(i == hoveredIdx ? activeTint : textSecondary());
             }
@@ -1706,21 +1829,23 @@ public class MainActivity extends Activity {
     }
 
     private void applyPreset(int idx) {
-        if (idx < 0 || idx >= 3) return;
+        if (idx < 0 || idx >= PRESET_COUNT) return;
         triggerHaptic(presetButtons[idx], true);
 
         int ov = PRESET_OV[idx];
         int step = PRESET_STEP[idx];
         int minSc = PRESET_MIN_SC[idx];
         int fade = PRESET_FADE[idx];
-        boolean sym = PRESET_SYM[idx];
+        int tilt = PRESET_TILT[idx];
+        boolean mini = PRESET_MINI[idx];
 
         prefs.edit()
                 .putInt(StackPrefs.KEY_OVERLAP_PCT, ov)
                 .putInt(StackPrefs.KEY_SCALE_STEP_PCT, step)
                 .putInt(StackPrefs.KEY_MIN_SCALE_PCT, minSc)
                 .putInt(StackPrefs.KEY_FADE_STEP_PCT, fade)
-                .putBoolean(StackPrefs.KEY_SYMMETRIC, sym)
+                .putInt(StackPrefs.KEY_TILT_INTENSITY_PCT, tilt)
+                .putBoolean(StackPrefs.KEY_MINI_MODE, mini)
                 .apply();
 
         syncControlsFromPrefs(!reducedMotion);
@@ -1729,7 +1854,8 @@ public class MainActivity extends Activity {
 
         String name = (idx == 0) ? s(UiStrings.K_PRESET_CLASSIC)
                 : (idx == 1) ? s(UiStrings.K_PRESET_COMPACT)
-                : s(UiStrings.K_PRESET_SOFT);
+                : (idx == 2) ? s(UiStrings.K_PRESET_SOFT)
+                : s(UiStrings.K_PRESET_ONE_HAND);
         showToastPill(sf(UiStrings.K_MSG_PRESET_FMT, name));
     }
 
@@ -1738,11 +1864,12 @@ public class MainActivity extends Activity {
         int step = prefs.getInt(StackPrefs.KEY_SCALE_STEP_PCT, 8);
         int minSc = prefs.getInt(StackPrefs.KEY_MIN_SCALE_PCT, 70);
         int fade = prefs.getInt(StackPrefs.KEY_FADE_STEP_PCT, 14);
-        boolean sym = prefs.getBoolean(StackPrefs.KEY_SYMMETRIC, false);
-        for (int i = 0; i < 3; i++) {
+        int tilt = prefs.getInt(StackPrefs.KEY_TILT_INTENSITY_PCT, StackPrefs.DEF_TILT_INTENSITY_PCT);
+        boolean mini = prefs.getBoolean(StackPrefs.KEY_MINI_MODE, false);
+        for (int i = 0; i < PRESET_COUNT; i++) {
             if (ov == PRESET_OV[i] && step == PRESET_STEP[i]
                     && minSc == PRESET_MIN_SC[i] && fade == PRESET_FADE[i]
-                    && sym == PRESET_SYM[i]) {
+                    && tilt == PRESET_TILT[i] && mini == PRESET_MINI[i]) {
                 return i;
             }
         }
@@ -1752,11 +1879,9 @@ public class MainActivity extends Activity {
     private void updatePresetVisuals(boolean animate) {
         int matched = detectMatchingPreset();
         if (presetBadgeTv != null) {
-            String badge = (matched == 0) ? s(UiStrings.K_PRESET_CLASSIC)
-                    : (matched == 1) ? s(UiStrings.K_PRESET_COMPACT)
-                    : (matched == 2) ? s(UiStrings.K_PRESET_SOFT)
-                    : s(UiStrings.K_PRESET_CUSTOM);
-            presetBadgeTv.setText(badge);
+            int activeStyle = Math.max(0, Math.min(StackPrefs.RECENTS_STYLE_COUNT - 1,
+                    prefs.getInt(StackPrefs.KEY_RECENTS_STYLE, StackPrefs.DEF_RECENTS_STYLE)));
+            presetBadgeTv.setText(s(UiStrings.styleKey(activeStyle)));
         }
         updatePresetTextTint(matched);
         if (presetHost == null || presetIndicator == null) return;
@@ -1768,7 +1893,7 @@ public class MainActivity extends Activity {
             presetIndicator.setAlpha(0f);
             return;
         }
-        int slotW = availW / 3;
+        int slotW = availW / PRESET_COUNT;
         int slotH = presetHost.getChildCount() > 1
                 ? presetHost.getChildAt(1).getHeight()
                 : (presetHost.getHeight() - presetHost.getPaddingTop() - presetHost.getPaddingBottom());
@@ -1779,7 +1904,7 @@ public class MainActivity extends Activity {
             lp.height = slotH;
             presetIndicator.setLayoutParams(lp);
         }
-        float targetX = (isRtlLayout() ? (2 - matched) : matched) * slotW;
+        float targetX = (isRtlLayout() ? (PRESET_COUNT - 1 - matched) : matched) * slotW;
         presetIndicator.animate().cancel();
         if (animate && !reducedMotion) {
             presetIndicator.animate()
@@ -1806,11 +1931,20 @@ public class MainActivity extends Activity {
             boolean fadeEnabled = prefs.getBoolean(StackPrefs.KEY_FADE_BACK, true);
             if (fadeBackSwitch != null) fadeBackSwitch.setChecked(fadeEnabled, false);
             if (smartTransSwitch != null) smartTransSwitch.setChecked(prefs.getBoolean(StackPrefs.KEY_SMART_TRANSITION, true), false);
+            if (miniModeSwitch != null) miniModeSwitch.setChecked(prefs.getBoolean(StackPrefs.KEY_MINI_MODE, false), false);
+            if (hideRearHeadersSwitch != null) hideRearHeadersSwitch.setChecked(prefs.getBoolean(StackPrefs.KEY_HIDE_REAR_HEADERS, true), false);
+            if (reverseStackSwitch != null) reverseStackSwitch.setChecked(prefs.getBoolean(StackPrefs.KEY_REVERSE_STACK, false), false);
 
             setSliderTarget(overlapSeek, prefs.getInt(StackPrefs.KEY_OVERLAP_PCT, 80) - 30, animateSliders);
             setSliderTarget(scaleStepSeek, prefs.getInt(StackPrefs.KEY_SCALE_STEP_PCT, 8) - 2, animateSliders);
             setSliderTarget(minScaleSeek, prefs.getInt(StackPrefs.KEY_MIN_SCALE_PCT, 70) - 50, animateSliders);
             setSliderTarget(fadeStepSeek, prefs.getInt(StackPrefs.KEY_FADE_STEP_PCT, 14), animateSliders);
+            setSliderTarget(tiltIntensitySeek,
+                    prefs.getInt(StackPrefs.KEY_TILT_INTENSITY_PCT, StackPrefs.DEF_TILT_INTENSITY_PCT),
+                    animateSliders);
+            setSliderTarget(backBlurSeek,
+                    prefs.getInt(StackPrefs.KEY_BACK_BLUR_PX, StackPrefs.DEF_BACK_BLUR_PX),
+                    animateSliders);
 
             if (fadeSliderRow != null) {
                 fadeSliderRow.setAlpha(fadeEnabled ? 1f : 0.45f);
@@ -1821,6 +1955,7 @@ public class MainActivity extends Activity {
         } finally {
             programmaticSync = false;
         }
+        updateStyleChipVisuals();
         updatePresetVisuals(false);
     }
 
@@ -2112,6 +2247,24 @@ public class MainActivity extends Activity {
         return new SliderHolder(box, sb, valTv);
     }
 
+    private void updateStyleChipVisuals() {
+        int activeStyle = Math.max(0, Math.min(StackPrefs.RECENTS_STYLE_COUNT - 1,
+                prefs.getInt(StackPrefs.KEY_RECENTS_STYLE, StackPrefs.DEF_RECENTS_STYLE)));
+        if (presetBadgeTv != null) {
+            presetBadgeTv.setText(s(UiStrings.styleKey(activeStyle)));
+        }
+        for (int i = 0; i < StackPrefs.RECENTS_STYLE_COUNT; i++) {
+            TextView chip = styleChips[i];
+            if (chip == null) continue;
+            boolean active = (i == activeStyle);
+            chip.setTextColor(active ? activePillText() : textPrimary());
+            chip.setBackground(flatPillBg(
+                    active ? activePillBg() : flatRowFill(),
+                    active ? (isFrostedUi() ? 0xFF0B1526 : 0xFF00E5FF) : flatRowStroke(),
+                    99f));
+        }
+    }
+
     private void syncPreview() {
         if (previewView == null) return;
         float angle = (gravityController != null)
@@ -2125,7 +2278,12 @@ public class MainActivity extends Activity {
                 prefs.getInt(StackPrefs.KEY_OVERLAP_PCT, 80),
                 prefs.getInt(StackPrefs.KEY_SCALE_STEP_PCT, 8),
                 prefs.getInt(StackPrefs.KEY_MIN_SCALE_PCT, 70),
-                prefs.getInt(StackPrefs.KEY_FADE_STEP_PCT, 14)
+                prefs.getInt(StackPrefs.KEY_FADE_STEP_PCT, 14),
+                prefs.getInt(StackPrefs.KEY_RECENTS_STYLE, StackPrefs.DEF_RECENTS_STYLE),
+                prefs.getInt(StackPrefs.KEY_TILT_INTENSITY_PCT, StackPrefs.DEF_TILT_INTENSITY_PCT),
+                prefs.getBoolean(StackPrefs.KEY_MINI_MODE, false),
+                prefs.getBoolean(StackPrefs.KEY_REVERSE_STACK, false),
+                prefs.getInt(StackPrefs.KEY_BACK_BLUR_PX, StackPrefs.DEF_BACK_BLUR_PX)
         );
     }
 

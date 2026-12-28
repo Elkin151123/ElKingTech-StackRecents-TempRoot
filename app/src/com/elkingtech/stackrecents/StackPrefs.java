@@ -17,6 +17,12 @@ public final class StackPrefs {
     public static final String KEY_FADE_STEP_PCT = "fade_step_pct";
     public static final String KEY_SMART_TRANSITION = "smart_transition";
     public static final String KEY_UI_GLASS_STYLE = "ui_glass_style";
+    public static final String KEY_RECENTS_STYLE = "recents_style";
+    public static final String KEY_TILT_INTENSITY_PCT = "tilt_intensity_pct";
+    public static final String KEY_MINI_MODE = "mini_mode";
+    public static final String KEY_BACK_BLUR_PX = "back_blur_px";
+    public static final String KEY_HIDE_REAR_HEADERS = "hide_rear_headers";
+    public static final String KEY_REVERSE_STACK = "reverse_stack";
     public static final String KEY_LANG_ES = "lang_es";
     public static final String KEY_LANG_CODE = "lang_code";
     public static final String LANG_AUTO = "auto";
@@ -27,6 +33,26 @@ public final class StackPrefs {
     public static final int STYLE_ELKING_TECH = 3;
     public static final int STYLE_TRANSPARENT = 4;
     public static final int DEF_UI_GLASS_STYLE = STYLE_ELKING_TECH;
+
+    // Estilos de recientes GPU-seguros compartidos entre hook y vista previa.
+    public static final int RECENTS_STYLE_IOS_STACK = 0;
+    public static final int RECENTS_STYLE_TILT_STACK = 1;
+    public static final int RECENTS_STYLE_COVERFLOW = 2;
+    public static final int RECENTS_STYLE_FAN_DECK = 3;
+    public static final int RECENTS_STYLE_CASCADE = 4;
+    public static final int RECENTS_STYLE_WHEEL_3D = 5;
+    public static final int RECENTS_STYLE_FLAT_CAROUSEL = 6;
+    public static final int RECENTS_STYLE_DEPTH_ZOOM = 7;
+    public static final int RECENTS_STYLE_TUNNEL_3D = 8;
+    public static final int RECENTS_STYLE_WAVE_3D = 9;
+    public static final int RECENTS_STYLE_STAIRS_3D = 10;
+    public static final int RECENTS_STYLE_HINGE_3D = 11;
+    public static final int RECENTS_STYLE_CARD_DECK = 12;
+    public static final int RECENTS_STYLE_COUNT = 13;
+    public static final int DEF_RECENTS_STYLE = RECENTS_STYLE_IOS_STACK;
+    public static final int DEF_TILT_INTENSITY_PCT = 60;
+    public static final int DEF_BACK_BLUR_PX = 0;
+    public static final int MAX_BACK_BLUR_PX = 12;
 
     private StackPrefs() {}
 

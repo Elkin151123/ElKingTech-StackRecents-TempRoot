@@ -1,9 +1,13 @@
 package com.elkingtech.stackrecents.hook;
 
+import android.graphics.RenderEffect;
+import android.graphics.Shader;
+import android.os.Build;
 import android.os.SystemClock;
 import android.util.Log;
 import android.view.View;
 import android.view.ViewGroup;
+import com.elkingtech.stackrecents.RecentsCurveEngine;
 import com.elkingtech.stackrecents.RomDetector;
 import com.elkingtech.stackrecents.StackPrefs;
 import de.robv.android.xposed.IXposedHookLoadPackage;
@@ -55,6 +59,12 @@ public class StackRecentsHook implements IXposedHookLoadPackage {
     private int scaleStepPct = 8;
     private int minScalePct = 70;
     private int fadeStepPct = 14;
+    private int recentsStyle = StackPrefs.DEF_RECENTS_STYLE;
+    private int tiltIntensityPct = StackPrefs.DEF_TILT_INTENSITY_PCT;
+    private boolean miniMode = false;
+    private int backBlurPx = StackPrefs.DEF_BACK_BLUR_PX;
+    private boolean hideRearHeaders = true;
+    private boolean reverseStack = false;
 
     private final Set<Class<?>> hookedRecentsClasses = Collections.newSetFromMap(new IdentityHashMap<Class<?>, Boolean>());
     private final Set<Class<?>> hookedPagedClasses = Collections.newSetFromMap(new IdentityHashMap<Class<?>, Boolean>());
@@ -62,6 +72,18 @@ public class StackRecentsHook implements IXposedHookLoadPackage {
     private final IdentityHashMap<Class<?>, Boolean> inspectedViewGroupClasses = new IdentityHashMap<>();
     private final IdentityHashMap<View, Float> lastWrittenTx = new IdentityHashMap<>();
     private final IdentityHashMap<View, Float> lastLauncherTx = new IdentityHashMap<>();
+    private final IdentityHashMap<View, Float> lastWrittenTy = new IdentityHashMap<>();
+    private final IdentityHashMap<View, Float> lastLauncherTy = new IdentityHashMap<>();
+    // Cachés de cámara y clipping para evitar llamadas repetidas y restaurar estado original del Launcher.
+    private final IdentityHashMap<View, Float> origCameraDistance = new IdentityHashMap<>();
+    private final IdentityHashMap<View, Float> lastCameraDistance = new IdentityHashMap<>();
+    private final IdentityHashMap<ViewGroup, Boolean> origClipChildren = new IdentityHashMap<>();
+    private final IdentityHashMap<ViewGroup, Boolean> origClipToPadding = new IdentityHashMap<>();
+    // Caché Zero-GC de desenfoque por radio entero (1..MAX_BACK_BLUR_PX) para tarjetas traseras.
+    private final RenderEffect[] blurEffectCache = new RenderEffect[StackPrefs.MAX_BACK_BLUR_PX + 1];
+    private final IdentityHashMap<View, Integer> lastBlurRadius = new IdentityHashMap<>();
+    // Instancia reutilizable Zero-GC para evaluar la curva por tarjeta.
+    private final RecentsCurveEngine.CardTransform cardTransform = new RecentsCurveEngine.CardTransform();
 
     @Override
     public void handleLoadPackage(XC_LoadPackage.LoadPackageParam lpparam) throws Throwable {
@@ -99,7 +121,7 @@ public class StackRecentsHook implements IXposedHookLoadPackage {
 
     private void installDynamicDiscoveryHook(final ClassLoader cl, final Class<?> taskViewCls, final String pkg) {
         fallbackHookInstalled = true;
-        String msg = "Installed dynamic Recents discovery v1.1.0-beta.2 in " + pkg
+        String msg = "Installed dynamic Recents discovery v1.2.0-beta.2 in " + pkg
                 + " [" + RomDetector.getSummary() + ", prefsReady=" + (prefs != null) + "]";
         Log.i(TAG, msg);
         XposedBridge.log("[" + TAG + "] " + msg);
@@ -146,7 +168,7 @@ public class StackRecentsHook implements IXposedHookLoadPackage {
             }
         }
 
-        String msg = (dynamic ? "Discovered RecentsView dynamically: " : "Loaded RecentsView hook v1.1.0-beta.2: ")
+        String msg = (dynamic ? "Discovered RecentsView dynamically: " : "Loaded RecentsView hook v1.2.0-beta.2: ")
                 + recentsCls.getName() + " in " + pkg
                 + " [" + RomDetector.getSummary() + ", prefsReady=" + (prefs != null) + "]";
         Log.i(TAG, msg);
@@ -312,6 +334,18 @@ public class StackRecentsHook implements IXposedHookLoadPackage {
             scaleStepPct = clampInt(prefs.getInt(StackPrefs.KEY_SCALE_STEP_PCT, 8), 2, 18);
             minScalePct = clampInt(prefs.getInt(StackPrefs.KEY_MIN_SCALE_PCT, 70), 50, 92);
             fadeStepPct = clampInt(prefs.getInt(StackPrefs.KEY_FADE_STEP_PCT, 14), 0, 30);
+            recentsStyle = clampInt(
+                    prefs.getInt(StackPrefs.KEY_RECENTS_STYLE, StackPrefs.DEF_RECENTS_STYLE),
+                    0, StackPrefs.RECENTS_STYLE_COUNT - 1);
+            tiltIntensityPct = clampInt(
+                    prefs.getInt(StackPrefs.KEY_TILT_INTENSITY_PCT, StackPrefs.DEF_TILT_INTENSITY_PCT),
+                    0, 100);
+            miniMode = prefs.getBoolean(StackPrefs.KEY_MINI_MODE, false);
+            backBlurPx = clampInt(
+                    prefs.getInt(StackPrefs.KEY_BACK_BLUR_PX, StackPrefs.DEF_BACK_BLUR_PX),
+                    0, StackPrefs.MAX_BACK_BLUR_PX);
+            hideRearHeaders = prefs.getBoolean(StackPrefs.KEY_HIDE_REAR_HEADERS, true);
+            reverseStack = prefs.getBoolean(StackPrefs.KEY_REVERSE_STACK, false);
         } catch (Throwable ignored) {}
     }
 
@@ -387,7 +421,9 @@ public class StackRecentsHook implements IXposedHookLoadPackage {
                     + " stepW=" + Math.round(actualStepW)
                     + " scaleX=" + recentsScaleX + " cardW=" + firstCardW
                     + " sx=" + sx + " w=" + weight + " tasks=" + taskCount
-                    + " sameLeft=" + sameLeftLayout + diag.toString());
+                    + " sameLeft=" + sameLeftLayout
+                    + " style=" + recentsStyle + " mini=" + miniMode
+                    + " blur=" + backBlurPx + " rev=" + reverseStack + diag.toString());
         }
 
         if (!enabled || weight <= 0.001f) {
@@ -399,16 +435,38 @@ public class StackRecentsHook implements IXposedHookLoadPackage {
                         View child = recents.getChildAt(i);
                         if (child != null && isTaskView(child, taskViewCls)) {
                             child.setTranslationX(0f);
+                            child.setTranslationY(0f);
                             child.setScaleX(1f);
                             child.setScaleY(1f);
+                            child.setRotation(0f);
+                            child.setRotationY(0f);
+                            child.setRotationX(0f);
                             child.setAlpha(1f);
                             child.setTranslationZ(0f);
+                            if (child.getWidth() > 0) {
+                                child.setPivotX(child.getWidth() * 0.5f);
+                            }
+                            if (child.getHeight() > 0) {
+                                child.setPivotY(child.getHeight() * 0.5f);
+                            }
                             lastWrittenTx.remove(child);
                             lastLauncherTx.remove(child);
+                            lastWrittenTy.remove(child);
+                            lastLauncherTy.remove(child);
+                            restoreCameraDistance(child);
+                            clearCardBlur(child);
                             if (child instanceof ViewGroup) {
                                 applyRearHeaderAlpha((ViewGroup) child, 1f, 0);
                             }
                         }
+                    }
+                    Boolean oldClip = origClipChildren.remove(recents);
+                    if (oldClip != null) {
+                        recents.setClipChildren(oldClip);
+                    }
+                    Boolean oldClipPad = origClipToPadding.remove(recents);
+                    if (oldClipPad != null) {
+                        recents.setClipToPadding(oldClipPad);
                     }
                 } finally {
                     applying = false;
@@ -420,6 +478,12 @@ public class StackRecentsHook implements IXposedHookLoadPackage {
         wasStacked = true;
         applying = true;
         try {
+            if (!origClipChildren.containsKey(recents)) {
+                origClipChildren.put(recents, recents.getClipChildren());
+            }
+            if (!origClipToPadding.containsKey(recents)) {
+                origClipToPadding.put(recents, recents.getClipToPadding());
+            }
             if (recents.getClipChildren()) {
                 recents.setClipChildren(false);
             }
@@ -433,9 +497,8 @@ public class StackRecentsHook implements IXposedHookLoadPackage {
             float step = scaleStepPct / 100f;
             float minSc = minScalePct / 100f;
             float fade = fadeBack ? (fadeStepPct / 100f) : 0f;
-            float frontBias = 16f * density;
+            float tiltIntensity = tiltIntensityPct / 100f;
             float parentCenter = scrollX + parentW * 0.5f;
-            int taskIdx = 0;
 
             for (int i = 0; i < count; i++) {
                 View child = recents.getChildAt(i);
@@ -445,9 +508,6 @@ public class StackRecentsHook implements IXposedHookLoadPackage {
                 int cardW = child.getWidth();
                 int cardH = child.getHeight();
                 if (cardW <= 0 || cardH <= 0) continue;
-
-                child.setPivotX(cardW * 0.5f);
-                child.setPivotY(cardH * 0.5f);
 
                 float norm;
                 float nativeTxForStack = 0f;
@@ -480,94 +540,183 @@ public class StackRecentsHook implements IXposedHookLoadPackage {
                     float center = (child.getLeft() + child.getRight()) * 0.5f;
                     norm = clampFloat((center - parentCenter) / actualStepW, -5.0f, 5.0f);
                 }
-                taskIdx++;
-                if (isRtl && !hasNativeTx) {
+                boolean flipHorizontal = !hasNativeTx && (isRtl ^ reverseStack);
+                if (flipHorizontal) {
                     norm = -norm;
                 }
 
-                float ty = Math.abs(child.getTranslationY());
-                boolean swipingDismiss = (ty > 8f * density);
+                // Tracking separado de translationY para distinguir el gesto swipe-up-to-dismiss del offset de Mini Mode/estilos.
+                float curTy = child.getTranslationY();
+                Float prevWrittenTy = lastWrittenTy.get(child);
+                float nativeTy;
+                if (prevWrittenTy == null || Math.abs(curTy - prevWrittenTy) > 1.0f) {
+                    nativeTy = curTy;
+                    lastLauncherTy.put(child, curTy);
+                } else {
+                    Float savedTy = lastLauncherTy.get(child);
+                    nativeTy = (savedTy != null) ? savedTy : 0f;
+                }
+                float absNativeTy = Math.abs(nativeTy);
+                boolean swipingDismiss = (absNativeTy > 8f * density);
                 float swipeDecay = swipingDismiss
-                        ? clamp01(1f - ((ty - 8f * density) / (cardH * 0.42f)))
+                        ? clamp01(1f - ((absNativeTy - 8f * density) / (cardH * 0.42f)))
                         : 1f;
                 float effW = weight * swipeDecay;
 
-                float targetScale;
-                float targetTx;
-                float targetAlpha;
-                float targetZ;
+                RecentsCurveEngine.evaluate(
+                        recentsStyle, norm, symmetric, fadeBack,
+                        ov, step, minSc, fade,
+                        tiltIntensity, miniMode,
+                        cardW, cardH, actualStepW, density,
+                        hasNativeTx, nativeTxForStack,
+                        cardTransform);
 
-                if (hasNativeTx) {
-                    // Mantiene intacto el arrastre hacia la derecha y modula solo el abanico trasero con ov.
-                    float fanFactor = clampFloat(1.0f + (0.80f - ov) * 2.0f, 0.55f, 1.85f);
-                    targetTx = (nativeTxForStack < 0f) ? (nativeTxForStack * fanFactor) : nativeTxForStack;
-                    float d = Math.abs(norm);
-                    float backScale = Math.max(minSc, (float) Math.pow(1.0 - step, d));
-                    float backAlpha = fadeBack ? Math.max(0.28f, (float) Math.pow(1.0 - fade, d)) : 1.0f;
-                    targetScale = (nativeTxForStack < 0f) ? backScale : 1.0f;
-                    targetAlpha = (nativeTxForStack < 0f) ? backAlpha : 1.0f;
-                    targetZ = (nativeTxForStack < 0f)
-                            ? Math.max(0f, (12f - d * 2.5f) * density)
-                            : Math.min(18f * density, (12f + d * 2.5f) * density);
-                } else if (!symmetric) {
-                    float dLeft = Math.max(0f, -norm);
-                    float leftScale = Math.max(minSc, (float) Math.pow(1.0 - step, dLeft));
-                    // En sameLeftLayout las tarjetas parten en la misma X: desplazamos hacia la izquierda por (1 - ov).
-                    float leftTx = sameLeftLayout
-                            ? (frontBias - dLeft * actualStepW * (1f - ov))
-                            : (frontBias + dLeft * actualStepW * ov);
-                    float leftAlpha = fadeBack ? Math.max(0.28f, (float) Math.pow(1.0 - fade, dLeft)) : 1.0f;
-                    float leftZ = Math.max(0f, (12f - dLeft * 2.5f) * density);
+                float targetPivotXRatio = flipHorizontal ? (1f - cardTransform.pivotXRatio) : cardTransform.pivotXRatio;
+                child.setPivotX(cardW * lerp(0.5f, targetPivotXRatio, effW));
+                child.setPivotY(cardH * lerp(0.5f, cardTransform.pivotYRatio, effW));
+                applyCameraDistance(child, Math.abs(cardTransform.rotY) > 0.05f ? (8000f * density) : -1f);
 
-                    float dRight = Math.max(0f, norm);
-                    float rightScale = Math.min(1.03f, 1.0f + Math.min(dRight, 1.0f) * 0.015f);
-                    float rightTx = frontBias + dRight * (18f * density);
-                    float rightAlpha = 1.0f;
-                    float rightZ = Math.min(18f * density, (12f + dRight * 2.5f) * density);
-
-                    float blend = smoothstep(-0.35f, 0.35f, norm);
-                    targetScale = lerp(leftScale, rightScale, blend);
-                    targetTx = lerp(leftTx, rightTx, blend);
-                    targetAlpha = lerp(leftAlpha, rightAlpha, blend);
-                    targetZ = lerp(leftZ, rightZ, blend);
-                } else {
-                    float d = Math.abs(norm);
-                    targetScale = Math.max(minSc, (float) Math.pow(1.0 - step, d));
-                    float symStep = sameLeftLayout ? (1f - ov) : ov;
-                    float symDir = sameLeftLayout ? (norm >= 0f ? 1f : -1f) : (norm >= 0f ? -1f : 1f);
-                    targetTx = symDir * d * actualStepW * symStep;
-                    targetAlpha = fadeBack ? Math.max(0.30f, (float) Math.pow(1.0 - fade, d)) : 1.0f;
-                    targetZ = Math.max(0f, (12f - d * 2.5f) * density);
-                }
-
-                if (isRtl && !hasNativeTx) {
-                    targetTx = -targetTx;
-                }
-
+                float targetTx = flipHorizontal ? -cardTransform.tx : cardTransform.tx;
                 float appliedTx = hasNativeTx ? targetTx : (targetTx * effW);
                 child.setTranslationX(appliedTx);
                 if (sameLeftLayout) {
                     lastWrittenTx.put(child, appliedTx);
                 }
-                float finalScale = 1.0f + (targetScale - 1.0f) * effW;
+
+                if (swipingDismiss) {
+                    lastWrittenTy.remove(child);
+                } else if (Math.abs(cardTransform.ty) > 0.25f || prevWrittenTy != null) {
+                    float appliedTy = nativeTy + cardTransform.ty * effW;
+                    child.setTranslationY(appliedTy);
+                    lastWrittenTy.put(child, appliedTy);
+                }
+
+                float finalScale = 1.0f + (cardTransform.scale - 1.0f) * effW;
                 child.setScaleX(finalScale);
                 child.setScaleY(finalScale);
-                if (fadeBack && !swipingDismiss) {
-                    child.setAlpha(1.0f + (targetAlpha - 1.0f) * effW);
-                }
-                child.setTranslationZ(targetZ * effW);
 
-                // Evita que la cabecera de la tarjeta trasera (icon_text_collapsed) se encime en layouts apilados.
-                if (sameLeftLayout && child instanceof ViewGroup) {
-                    float rearFade = (nativeTxForStack < 0f)
-                            ? clamp01(1f - smoothstep(0.15f, 0.55f, Math.abs(norm)))
-                            : 1f;
-                    float headerAlpha = lerp(1f, rearFade, effW);
-                    applyRearHeaderAlpha((ViewGroup) child, headerAlpha, 0);
+                float targetRotZ = flipHorizontal ? -cardTransform.rotZ : cardTransform.rotZ;
+                float targetRotY = flipHorizontal ? -cardTransform.rotY : cardTransform.rotY;
+                child.setRotation(targetRotZ * effW);
+                child.setRotationY(targetRotY * effW);
+
+                if (fadeBack && !swipingDismiss) {
+                    child.setAlpha(1.0f + (cardTransform.alpha - 1.0f) * effW);
+                }
+                child.setTranslationZ(cardTransform.z * effW);
+
+                // Desenfoque Bokeh opcional en tarjetas traseras (RenderEffect cacheado API 33+).
+                boolean centeredStyle = symmetric
+                        || recentsStyle == StackPrefs.RECENTS_STYLE_COVERFLOW
+                        || recentsStyle == StackPrefs.RECENTS_STYLE_WHEEL_3D
+                        || recentsStyle == StackPrefs.RECENTS_STYLE_TUNNEL_3D
+                        || recentsStyle == StackPrefs.RECENTS_STYLE_WAVE_3D
+                        || recentsStyle == StackPrefs.RECENTS_STYLE_HINGE_3D;
+                float blurD = hasNativeTx
+                        ? (nativeTxForStack < 0f ? Math.abs(norm) : 0f)
+                        : (centeredStyle ? Math.abs(norm) : Math.max(0f, -norm));
+                if (backBlurPx <= 0 || swipingDismiss || effW <= 0.05f || blurD < 0.20f) {
+                    applyCardBlur(child, 0);
+                } else {
+                    int r = clampInt(
+                            Math.round(clamp01((blurD - 0.15f) / 1.15f) * backBlurPx * effW),
+                            0, StackPrefs.MAX_BACK_BLUR_PX);
+                    applyCardBlur(child, r);
+                }
+
+                // Evita que la cabecera de las tarjetas traseras se encime cuando la opción está activa.
+                if (child instanceof ViewGroup) {
+                    if (!hideRearHeaders) {
+                        applyRearHeaderAlpha((ViewGroup) child, 1f, 0);
+                    } else {
+                        float rearFade;
+                        if (sameLeftLayout) {
+                            rearFade = (nativeTxForStack < 0f)
+                                    ? clamp01(1f - smoothstep(0.15f, 0.55f, Math.abs(norm)))
+                                    : 1f;
+                        } else if (recentsStyle == StackPrefs.RECENTS_STYLE_FLAT_CAROUSEL || ov < 0.55f) {
+                            rearFade = 1f;
+                        } else if (centeredStyle) {
+                            rearFade = clamp01(1f - smoothstep(0.28f, 0.82f, Math.abs(norm)));
+                        } else {
+                            rearFade = (norm < -0.15f)
+                                    ? clamp01(1f - smoothstep(0.18f, 0.68f, -norm))
+                                    : 1f;
+                        }
+                        float headerAlpha = lerp(1f, rearFade, effW);
+                        applyRearHeaderAlpha((ViewGroup) child, headerAlpha, 0);
+                    }
                 }
             }
         } finally {
             applying = false;
+        }
+    }
+
+    /** Aplica cameraDistance solo si cambia (evita llamadas repetidas por cuadro) y preserva el original. */
+    private void applyCameraDistance(View child, float targetDist) {
+        if (child == null) return;
+        Float orig = origCameraDistance.get(child);
+        if (orig == null) {
+            try {
+                orig = child.getCameraDistance();
+                origCameraDistance.put(child, orig);
+            } catch (Throwable ignored) {
+                return;
+            }
+        }
+        float desired = (targetDist > 0f) ? targetDist : orig;
+        Float prev = lastCameraDistance.get(child);
+        if (prev != null && Math.abs(prev - desired) <= 1f) {
+            return;
+        }
+        if (prev == null && Math.abs(orig - desired) <= 1f) {
+            return;
+        }
+        try {
+            child.setCameraDistance(desired);
+            lastCameraDistance.put(child, desired);
+        } catch (Throwable ignored) {}
+    }
+
+    private void restoreCameraDistance(View child) {
+        if (child == null) return;
+        Float orig = origCameraDistance.remove(child);
+        lastCameraDistance.remove(child);
+        if (orig != null) {
+            try {
+                child.setCameraDistance(orig);
+            } catch (Throwable ignored) {}
+        }
+    }
+
+    private void applyCardBlur(View child, int radius) {
+        if (child == null || Build.VERSION.SDK_INT < 33) return;
+        Integer prev = lastBlurRadius.get(child);
+        int prevVal = (prev != null) ? prev : 0;
+        if (prevVal == radius) return;
+        try {
+            if (radius <= 0) {
+                child.setRenderEffect(null);
+                lastBlurRadius.remove(child);
+            } else {
+                RenderEffect eff = blurEffectCache[radius];
+                if (eff == null) {
+                    eff = RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP);
+                    blurEffectCache[radius] = eff;
+                }
+                child.setRenderEffect(eff);
+                lastBlurRadius.put(child, radius);
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    private void clearCardBlur(View child) {
+        if (child == null || Build.VERSION.SDK_INT < 33) return;
+        if (lastBlurRadius.remove(child) != null) {
+            try {
+                child.setRenderEffect(null);
+            } catch (Throwable ignored) {}
         }
     }
 
@@ -583,7 +732,9 @@ public class StackRecentsHook implements IXposedHookLoadPackage {
                     String name = c.getResources().getResourceEntryName(id);
                     if (name != null) {
                         String low = name.toLowerCase(Locale.US);
-                        if (low.contains("icon_text") || low.contains("small_window") || low.contains("task_icon")) {
+                        if (low.contains("icon_text") || low.contains("small_window")
+                                || low.contains("task_icon") || low.equals("icon")
+                                || low.contains("task_name")) {
                             c.setAlpha(alpha);
                             continue;
                         }

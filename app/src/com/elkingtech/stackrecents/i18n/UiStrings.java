@@ -123,7 +123,40 @@ public final class UiStrings {
     public static final int K_BANNER_TITLE = 81;
     public static final int K_BANNER_SUB = 82;
     public static final int K_BANNER_CTA = 83;
-    public static final int K_COUNT = 84;
+    public static final int K_STYLE_SECTION_TITLE = 84;
+    public static final int K_STYLE_IOS_STACK = 85;
+    public static final int K_STYLE_TILT_STACK = 86;
+    public static final int K_STYLE_COVERFLOW = 87;
+    public static final int K_STYLE_FAN_DECK = 88;
+    public static final int K_STYLE_CASCADE = 89;
+    public static final int K_STYLE_WHEEL_3D = 90;
+    public static final int K_STYLE_FLAT_CAROUSEL = 91;
+    public static final int K_STYLE_DEPTH_ZOOM = 92;
+    public static final int K_MSG_STYLE_FMT = 93;
+    public static final int K_SW_MINI_TITLE = 94;
+    public static final int K_SW_MINI_SUB = 95;
+    public static final int K_SL_TILT_INTENSITY = 96;
+    public static final int K_PRESET_ONE_HAND = 97;
+    public static final int K_SW_HIDE_HEADERS_TITLE = 98;
+    public static final int K_SW_HIDE_HEADERS_SUB = 99;
+    public static final int K_SW_REVERSE_TITLE = 100;
+    public static final int K_SW_REVERSE_SUB = 101;
+    public static final int K_SL_BACK_BLUR = 102;
+    public static final int K_STYLE_TUNNEL_3D = 103;
+    public static final int K_STYLE_WAVE_3D = 104;
+    public static final int K_STYLE_STAIRS_3D = 105;
+    public static final int K_STYLE_HINGE_3D = 106;
+    public static final int K_STYLE_CARD_DECK = 107;
+    public static final int K_MSG_CURVE_RESET_DONE = 108;
+    public static final int K_COUNT = 109;
+
+    // Mapeo no contiguo de estilos (0..12) a claves de texto.
+    private static final int[] STYLE_KEYS = new int[]{
+            K_STYLE_IOS_STACK, K_STYLE_TILT_STACK, K_STYLE_COVERFLOW, K_STYLE_FAN_DECK,
+            K_STYLE_CASCADE, K_STYLE_WHEEL_3D, K_STYLE_FLAT_CAROUSEL, K_STYLE_DEPTH_ZOOM,
+            K_STYLE_TUNNEL_3D, K_STYLE_WAVE_3D, K_STYLE_STAIRS_3D, K_STYLE_HINGE_3D,
+            K_STYLE_CARD_DECK
+    };
 
     private static final String[] ES = new String[]{
             "Idioma de la app",
@@ -147,9 +180,9 @@ public final class UiStrings {
             "Ajustes",
             "VISTA PREVIA DE PILA LÍQUIDA",
             "Actual",
-            "iOS Clásico",
+            "Equilibrado",
             "Compacto",
-            "Suave",
+            "Amplio",
             "Personalizado",
             "Preset %s",
             "LAUNCHER DETECTADO",
@@ -209,7 +242,32 @@ public final class UiStrings {
             "ElKing Tech Solutions • SOPORTE & PROYECTOS",
             "¿Necesitas soporte o tienes algún proyecto en mente?",
             "Apps a medida • Módulos Android • Desbrick remoto AMT",
-            "ESCRÍBENOS >"
+            "ESCRÍBENOS >",
+            "ESTILO DE RECIENTES",
+            "iOS Stack",
+            "One UI Tilt",
+            "CoverFlow 3D",
+            "Abanico",
+            "Cascada",
+            "Rueda 3D",
+            "Carrusel",
+            "Zoom 3D",
+            "Estilo: %s",
+            "Modo Mini (una mano)",
+            "Reduce las tarjetas y las baja para alcanzarlas con el pulgar",
+            "Intensidad 3D / Ángulo",
+            "Una mano",
+            "Ocultar encabezados traseros",
+            "Oculta ícono y nombre en tarjetas traseras apiladas",
+            "Invertir dirección de pila",
+            "Apila hacia la derecha en launchers PagedView (zurdos)",
+            "Desenfoque trasero (Bokeh)",
+            "Túnel 3D",
+            "Ola 3D",
+            "Escalera 3D",
+            "Bisagra 3D",
+            "Mazo / Naipes",
+            "Curva restablecida"
     };
 
     private static final String[] EN = new String[]{
@@ -234,9 +292,9 @@ public final class UiStrings {
             "Settings",
             "LIQUID STACK PREVIEW",
             "Current",
-            "iOS Classic",
+            "Balanced",
             "Compact",
-            "Soft",
+            "Wide",
             "Custom",
             "Preset %s",
             "DETECTED LAUNCHER",
@@ -296,7 +354,32 @@ public final class UiStrings {
             "ElKing Tech Solutions • SUPPORT & PROJECTS",
             "Need support or have a project in mind?",
             "Custom Apps • Android Modules • Remote AMT Unbrick",
-            "CONTACT US >"
+            "CONTACT US >",
+            "RECENTS STYLE",
+            "iOS Stack",
+            "One UI Tilt",
+            "CoverFlow 3D",
+            "Fan Deck",
+            "Cascade",
+            "Wheel 3D",
+            "Carousel",
+            "Depth Zoom",
+            "Style: %s",
+            "Mini Mode (one-handed)",
+            "Shrinks and lowers cards for easier thumb reach",
+            "3D / Tilt Intensity",
+            "One-Hand",
+            "Hide rear task headers",
+            "Hides icon and title on stacked background cards",
+            "Reverse stack direction",
+            "Stacks to the right on PagedView launchers (left-handed)",
+            "Background blur (Bokeh)",
+            "Tunnel 3D",
+            "Wave 3D",
+            "Stairs 3D",
+            "Hinge 3D",
+            "Card Deck",
+            "Curve defaults restored"
     };
 
     private static final String[] ID = new String[]{
@@ -321,9 +404,9 @@ public final class UiStrings {
             "Setelan",
             "PRATINJAU TUMPUKAN CAIR",
             "Aktif",
-            "iOS Klasik",
+            "Seimbang",
             "Ringkas",
-            "Lembut",
+            "Lebar",
             "Kustom",
             "Preset %s",
             "LAUNCHER TERDETEKSI",
@@ -383,7 +466,32 @@ public final class UiStrings {
             "ElKing Tech Solutions • DUKUNGAN & PROYEK",
             "Butuh dukungan atau punya rencana proyek?",
             "Aplikasi Kustom • Modul Android • Unbrick AMT jarak jauh",
-            "HUBUNGI KAMI >"
+            "HUBUNGI KAMI >",
+            "GAYA TERBARU",
+            "iOS Stack",
+            "One UI Tilt",
+            "CoverFlow 3D",
+            "Kipas",
+            "Kaskade",
+            "Roda 3D",
+            "Karusel",
+            "Zoom 3D",
+            "Gaya: %s",
+            "Mode Mini (satu tangan)",
+            "Memperkecil dan menurunkan kartu agar mudah dijangkau jempol",
+            "Intensitas 3D / Sudut",
+            "Satu Tangan",
+            "Sembunyikan header kartu belakang",
+            "Menyembunyikan ikon dan nama pada kartu belakang",
+            "Balik arah tumpukan",
+            "Menumpuk ke kanan pada launcher PagedView (kidal)",
+            "Buram latar belakang (Bokeh)",
+            "Terowongan 3D",
+            "Gelombang 3D",
+            "Tangga 3D",
+            "Engsel 3D",
+            "Tumpukan Kartu",
+            "Kurva dipulihkan"
     };
 
     private static final String[] PT_BR = new String[]{
@@ -408,9 +516,9 @@ public final class UiStrings {
             "Ajustes",
             "PRÉVIA DA PILHA LÍQUIDA",
             "Atual",
-            "iOS Clássico",
+            "Equilibrado",
             "Compacto",
-            "Suave",
+            "Amplo",
             "Personal.",
             "Preset %s",
             "LAUNCHER DETECTADO",
@@ -470,7 +578,32 @@ public final class UiStrings {
             "ElKing Tech Solutions • SUPORTE & PROJETOS",
             "Precisa de suporte ou tem um projeto em mente?",
             "Apps sob medida • Módulos Android • Unbrick AMT remoto",
-            "FALE CONOSCO >"
+            "FALE CONOSCO >",
+            "ESTILO DE RECENTES",
+            "iOS Stack",
+            "One UI Tilt",
+            "CoverFlow 3D",
+            "Leque",
+            "Cascata",
+            "Roda 3D",
+            "Carrossel",
+            "Zoom 3D",
+            "Estilo: %s",
+            "Modo Mini (uma mão)",
+            "Reduz e abaixa os cartões para alcançar com o polegar",
+            "Intensidade 3D / Ângulo",
+            "Uma Mão",
+            "Ocultar cabeçalhos traseiros",
+            "Oculta ícone e nome nos cartões traseiros",
+            "Inverter direção da pilha",
+            "Empilha para a direita em launchers PagedView (canhotos)",
+            "Desfoque traseiro (Bokeh)",
+            "Túnel 3D",
+            "Onda 3D",
+            "Escada 3D",
+            "Dobradiça 3D",
+            "Baralho",
+            "Curva restaurada"
     };
 
     private static final String[] RU = new String[]{
@@ -495,9 +628,9 @@ public final class UiStrings {
             "Настр.",
             "ПРЕДПРОСМОТР СТЕКА",
             "Тек.",
-            "iOS Классик",
+            "Баланс",
             "Компакт",
-            "Мягкий",
+            "Широкий",
             "Свой",
             "Пресет %s",
             "НАЙДЕННЫЙ ЛАУНЧЕР",
@@ -557,7 +690,32 @@ public final class UiStrings {
             "ElKing Tech Solutions • ПОДДЕРЖКА И ПРОЕКТЫ",
             "Нужна поддержка или есть идея проекта?",
             "Приложения на заказ • Модули Android • Удалённый unbrick AMT",
-            "СВЯЗАТЬСЯ >"
+            "СВЯЗАТЬСЯ >",
+            "СТИЛЬ НЕДАВНИХ",
+            "iOS Stack",
+            "One UI Tilt",
+            "CoverFlow 3D",
+            "Веер",
+            "Каскад",
+            "Колесо 3D",
+            "Карусель",
+            "Глубина 3D",
+            "Стиль: %s",
+            "Мини-режим (одной рукой)",
+            "Уменьшает и опускает карточки под большой палец",
+            "Глубина 3D / Угол",
+            "Одной рукой",
+            "Скрывать заголовки сзади",
+            "Скрывает значок и имя на задних карточках",
+            "Отразить направление стека",
+            "Стек вправо в лаунчерах PagedView (для левшей)",
+            "Размытие задних (Bokeh)",
+            "Туннель 3D",
+            "Волна 3D",
+            "Лестница 3D",
+            "Петля 3D",
+            "Колода",
+            "Кривая сброшена"
     };
 
     private static final String[] ZH_CN = new String[]{
@@ -582,9 +740,9 @@ public final class UiStrings {
             "设置",
             "液态堆叠预览",
             "当前",
-            "iOS 经典",
+            "均衡",
             "紧凑",
-            "柔和",
+            "宽松",
             "自定义",
             "预设 %s",
             "已检测桌面",
@@ -644,7 +802,32 @@ public final class UiStrings {
             "ElKing Tech Solutions • 支持与定制",
             "需要技术支持或有项目想法？",
             "定制应用 • Android 模块 • 远程 AMT 救砖",
-            "联系我们 >"
+            "联系我们 >",
+            "最近任务样式",
+            "iOS Stack",
+            "One UI Tilt",
+            "CoverFlow 3D",
+            "扇形展开",
+            "瀑布层叠",
+            "3D 滚轮",
+            "平铺轮播",
+            "3D 景深",
+            "样式：%s",
+            "迷你模式（单手）",
+            "缩小并下移卡片，单手拇指更易触及",
+            "3D 倾斜强度",
+            "单手",
+            "隐藏后方卡片标题",
+            "隐藏堆叠后方卡片的应用图标和名称",
+            "反转堆叠方向",
+            "在 PagedView 桌面中向右堆叠（适合左手）",
+            "后方卡片模糊 (Bokeh)",
+            "3D 隧道",
+            "3D 波浪",
+            "3D 阶梯",
+            "3D 铰链",
+            "纸牌堆叠",
+            "曲线已恢复默认"
     };
 
     private static final String[] HI = new String[]{
@@ -669,9 +852,9 @@ public final class UiStrings {
             "सेटिंग",
             "लिक्विड स्टैक पूर्वावलोकन",
             "वर्तमान",
-            "iOS क्लासिक",
+            "संतुलित",
             "कॉम्पैक्ट",
-            "सॉफ़्ट",
+            "चौड़ा",
             "कस्टम",
             "प्रीसेट %s",
             "पहचाना गया लॉन्चर",
@@ -731,7 +914,32 @@ public final class UiStrings {
             "ElKing Tech Solutions • सहायता और प्रोजेक्ट",
             "सहायता चाहिए या कोई प्रोजेक्ट है?",
             "कस्टम ऐप्स • Android मॉड्यूल • रिमोट AMT अनब्रिक",
-            "संपर्क करें >"
+            "संपर्क करें >",
+            "हालिया स्टाइल",
+            "iOS Stack",
+            "One UI Tilt",
+            "CoverFlow 3D",
+            "फैन डेक",
+            "कैस्केड",
+            "व्हील 3D",
+            "कैरोसेल",
+            "डेप्थ ज़ूम 3D",
+            "स्टाइल: %s",
+            "मिनी मोड (एक हाथ)",
+            "अंगूठे की आसान पहुँच के लिए कार्ड छोटे और नीचे करता है",
+            "3D / झुकाव तीव्रता",
+            "एक हाथ",
+            "पीछे के कार्ड हेडर छिपाएँ",
+            "पीछे के कार्ड पर आइकन और नाम छिपाता है",
+            "स्टैक दिशा उलटें",
+            "PagedView लॉन्चर में दाईं ओर स्टैक करें (बाएँ हाथ के लिए)",
+            "बैकग्राउंड ब्लर (Bokeh)",
+            "टनल 3D",
+            "वेव 3D",
+            "सीढ़ी 3D",
+            "हिंज 3D",
+            "कार्ड डेक",
+            "कर्व डिफ़ॉल्ट बहाल"
     };
 
     // En árabe se envuelven tokens latinos/versiones/rangos con aisladores BiDi LTR (\u2066...\u2069).
@@ -757,9 +965,9 @@ public final class UiStrings {
             "إعدادات",
             "معاينة التكديس السائل",
             "الحالي",
-            "\u2066iOS\u2069 كلاسيك",
+            "متوازن",
             "مضغوط",
-            "ناعم",
+            "واسع",
             "مخصّص",
             "إعداد مسبق %s",
             "المشغّل المكتشف",
@@ -819,7 +1027,32 @@ public final class UiStrings {
             "\u2066ElKing Tech Solutions\u2069 • الدعم والمشاريع",
             "هل تحتاج دعماً أو لديك فكرة مشروع؟",
             "تطبيقات مخصصة • وحدات \u2066Android\u2069 • إصلاح \u2066AMT\u2069 عن بُعد",
-            "تواصل معنا <"
+            "تواصل معنا <",
+            "نمط التطبيقات الأخيرة",
+            "\u2066iOS Stack\u2069",
+            "\u2066One UI Tilt\u2069",
+            "\u2066CoverFlow 3D\u2069",
+            "مروحة",
+            "شلال",
+            "عجلة \u20663D\u2069",
+            "دائري",
+            "تكبير \u20663D\u2069",
+            "النمط: %s",
+            "الوضع المصغّر (بيد واحدة)",
+            "يصغّر البطاقات ويخفضها لسهولة الوصول بالإبهام",
+            "شدة الميل \u20663D\u2069",
+            "يد واحدة",
+            "إخفاء عناوين البطاقات الخلفية",
+            "يخفي الأيقونة والاسم على البطاقات الخلفية",
+            "عكس اتجاه التكديس",
+            "يكدّس لليمين في مشغلات \u2066PagedView\u2069 (لليد اليسرى)",
+            "تمويه البطاقات الخلفية (\u2066Bokeh\u2069)",
+            "نفق \u20663D\u2069",
+            "موجة \u20663D\u2069",
+            "درج \u20663D\u2069",
+            "مفصلة \u20663D\u2069",
+            "رزمة بطاقات",
+            "تمت استعادة المنحنى"
     };
 
     private static final String[][] TABLES = new String[][]{
@@ -855,6 +1088,12 @@ public final class UiStrings {
 
     public static String fmt(int langIdx, int key, Object... args) {
         return String.format(Locale.US, get(langIdx, key), args);
+    }
+
+    /** Devuelve la clave de texto correspondiente al índice de estilo de recientes (0..12). */
+    public static int styleKey(int styleIdx) {
+        int clamped = Math.max(0, Math.min(STYLE_KEYS.length - 1, styleIdx));
+        return STYLE_KEYS[clamped];
     }
 
     /** Aísla tokens técnicos latinos en árabe para evitar desorden BiDi. */
